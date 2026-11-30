@@ -374,6 +374,8 @@ export default function DeliveriesPage() {
     (list || []).forEach((r) => rowsById.current.set(r.id, r));
   }, []);
 
+  const silentVersionRef = useRef(-1);
+
   const load = useCallback(
     async (page = 1, pageSize = 10, { force = false } = {}) => {
       const key = JSON.stringify({ ...baseParams, page, pageSize, version });
@@ -384,7 +386,8 @@ export default function DeliveriesPage() {
         return;
       }
       const seq = ++listSeq.current;
-      setLoading(true);
+      const isSilent = silentVersionRef.current === version;
+      if (!isSilent) setLoading(true);
       try {
         const result = await getDeliveries({ ...baseParams, page, per_page: pageSize });
         if (seq !== listSeq.current) return; // a newer request won
@@ -444,7 +447,8 @@ export default function DeliveriesPage() {
     }
     let cancelled = false;
     (async () => {
-      setMapLoading(true);
+      const isSilent = silentVersionRef.current === version;
+      if (!isSilent) setMapLoading(true);
       try {
         const params = { ...baseParams, page: 1, per_page: 100 };
         const first = await getDeliveries(params);
@@ -481,11 +485,21 @@ export default function DeliveriesPage() {
     refreshMenuBadges();
   }, []);
 
+  /** Socket updates should refresh data in place without toggling loading spinners. */
+  const silentRefresh = useCallback(() => {
+    listCache.current.clear();
+    mapCache.current.clear();
+    setVersion((v) => {
+      const next = v + 1;
+      silentVersionRef.current = next;
+      return next;
+    });
+    refreshMenuBadges();
+  }, []);
+
   const { realtimeConnected } = useAdminRealtime({
     channelName: "admin.deliveries",
-    onRefresh: () => {
-      refresh();
-    },
+    onRefresh: silentRefresh,
   });
 
   const changeStatus = useCallback((key) => {
@@ -1426,7 +1440,13 @@ export default function DeliveriesPage() {
         title={<Space><NodeIndexOutlined style={{ color: BRAND }} />Delivery run</Space>}
       >
         {openRunId ? (
-          <DeliveryRunDetail runId={openRunId} branchId={branchId || null} canManage={canCreateRun} onChanged={refresh} />
+          <DeliveryRunDetail
+            runId={openRunId}
+            branchId={branchId || null}
+            canManage={canCreateRun}
+            refreshTick={version}
+            onChanged={refresh}
+          />
         ) : null}
       </Modal>
 

@@ -135,7 +135,7 @@ function RiderSelect({ riders, value, onChange, loading }) {
  * Selected DR on the right side of the board: parcels in stop order with
  * outcome chips, and the actions that fit the run's status.
  */
-export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, onChanged }) {
+export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, refreshTick = 0, onChanged }) {
   const [run, setRun] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
@@ -177,21 +177,31 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
     load();
   }, [load]);
 
+  const loadSilent = useCallback(async () => {
+    if (!runId) return;
+    try {
+      const data = await getDeliveryRun(runId, branchId);
+      if (data?.id) setRun(data);
+    } catch {
+      // keep the last good copy
+    }
+  }, [runId, branchId]);
+
+  useEffect(() => {
+    if (!refreshTick) return;
+    loadSilent();
+  }, [refreshTick, loadSilent]);
+
   // Live bag progress while the rider collects (and stop updates while out).
   const liveStatus = run?.status;
   useEffect(() => {
     if (!runId || !["assigned", "out_for_delivery"].includes(liveStatus)) return undefined;
-    const id = setInterval(async () => {
+    const id = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      try {
-        const data = await getDeliveryRun(runId, branchId);
-        if (data?.id) setRun(data);
-      } catch {
-        // keep the last good copy
-      }
+      loadSilent();
     }, 15000);
     return () => clearInterval(id);
-  }, [runId, branchId, liveStatus]);
+  }, [runId, liveStatus, loadSilent]);
 
   const items = useMemo(() => (run?.items || []).filter((i) => i.status !== "removed"), [run]);
   const removed = useMemo(() => (run?.items || []).filter((i) => i.status === "removed"), [run]);

@@ -606,8 +606,8 @@ export default function AdminPickupsPage() {
   }, [search]);
 
   const load = useCallback(
-    async (page = 1, pageSize = 10) => {
-      setLoading(true);
+    async (page = 1, pageSize = 10, { silent = false } = {}) => {
+      if (!silent) setLoading(true);
       try {
         const result = await getPickups({
           page,
@@ -719,7 +719,7 @@ export default function AdminPickupsPage() {
   const { realtimeConnected } = useAdminRealtime({
     channelName: "admin.pickups",
     onRefresh: () => {
-      load(pagination.current, pagination.pageSize);
+      load(pagination.current, pagination.pageSize, { silent: true });
       loadSummary();
     },
   });

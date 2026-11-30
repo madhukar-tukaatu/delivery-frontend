@@ -321,7 +321,7 @@ export default function AreaAssignmentMapInner({
   const noun = mode === 'delivery' ? 'deliveries' : 'pickups';
 
   return (
-    <Card title={`Coverage map · ${noun}`} loading={loading} style={{ marginBottom: 16 }}>
+    <Card title={`Coverage map · ${noun}`} loading={loading && stops.length === 0} style={{ marginBottom: 16 }}>
       {legend.length > 0 && (
         <Space wrap size={[6, 6]} style={{ marginBottom: 12 }}>
           {legend.map((item) => (
