@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -418,11 +419,15 @@ export default function CoverageLocationsPage() {
   |--------------------------------------------------------------------------
   */
 
+  const loadSeqRef = useRef(0);
+
   const loadRows = useCallback(
     async () => {
       if (!canView) {
         return;
       }
+
+      const seq = ++loadSeqRef.current;
 
       try {
         setLoading(true);
@@ -432,8 +437,8 @@ export default function CoverageLocationsPage() {
 
         syncUrl(values);
 
-        const params = {
-          all: 1,
+        const baseParams = {
+          per_page: 100,
 
           q:
             values.q ||
@@ -448,24 +453,42 @@ export default function CoverageLocationsPage() {
             undefined,
         };
 
-        const response =
-          await getCoverageLocations(
-            params
-          );
+        const firstRes =
+          await getCoverageLocations({
+            ...baseParams,
+            page: 1,
+          });
+        if (seq !== loadSeqRef.current) return;
 
-        setRows(
-          normalizeRows(
-            response
-          )
+        let list = normalizeRows(firstRes);
+        setRows(list);
+        setLoading(false);
+
+        const lastPage = Math.min(
+          Number(firstRes?.data?.last_page ?? firstRes?.last_page ?? 1) || 1,
+          20,
         );
+        for (let page = 2; page <= lastPage; page += 1) {
+          if (seq !== loadSeqRef.current) return;
+          const nextRes = await getCoverageLocations({
+            ...baseParams,
+            page,
+          });
+          if (seq !== loadSeqRef.current) return;
+          const nextList = normalizeRows(nextRes);
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          setRows(list);
+        }
       } catch (error) {
+        if (seq !== loadSeqRef.current) return;
         message.error(
           error?.response?.data
             ?.message ||
             "Could not load coverage allocations."
         );
       } finally {
-        setLoading(false);
+        if (seq === loadSeqRef.current) setLoading(false);
       }
     },
     [

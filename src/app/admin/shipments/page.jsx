@@ -22,8 +22,10 @@ import {
   ClearOutlined,
   CloudDownloadOutlined,
   CopyOutlined,
+  DeleteOutlined,
   DownOutlined,
   DownloadOutlined,
+  EditOutlined,
   EyeOutlined,
   PlusOutlined,
   PrinterOutlined,
@@ -42,6 +44,8 @@ import { usePermissions } from "@/hooks/usePermission";
 import { useAdminRealtime, RealtimeStatusBadge } from "@/hooks/useAdminRealtime";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
 import { useShipmentDrawer } from "@/components/admin/shipments/ShipmentDrawerProvider";
+import EditShipmentModal from "@/components/admin/shipments/EditShipmentModal";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 import DataImportModal from "@/components/admin/ui/DataImportModal";
 import { adminCreateShipment } from "@/services/admin/deliveryOperationsApi";
 
@@ -352,11 +356,13 @@ function ShipmentsPageInner() {
   );
 
   const { openShipment } = useShipmentDrawer();
-  const { isSuperAdmin } = usePermissions();
+  const { isSuperAdmin, can } = usePermissions();
 
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [editingShipment, setEditingShipment] = useState(null);
+  const [deletingShipment, setDeletingShipment] = useState(null);
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({});
@@ -823,7 +829,7 @@ function ShipmentsPageInner() {
       title: "",
       key: "actions",
       fixed: "right",
-      width: 68,
+      width: 112,
       render: (_, record) => (
         <span className={styles.actions}>
           <Tooltip title="View details (Ctrl+click / right-click to open in new tab)">
@@ -839,6 +845,27 @@ function ShipmentsPageInner() {
               <Button size="small" type="primary" icon={<EyeOutlined />} aria-label="View details" />
             </Link>
           </Tooltip>
+          {(can("shipments.edit") || can("shipments.update")) && (
+            <Tooltip title="Edit shipment">
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                aria-label="Edit shipment"
+                onClick={() => setEditingShipment(record)}
+              />
+            </Tooltip>
+          )}
+          {can("shipments.delete") && (
+            <Tooltip title="Delete shipment">
+              <Button
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                aria-label="Delete shipment"
+                onClick={() => setDeletingShipment(record)}
+              />
+            </Tooltip>
+          )}
           <Tooltip title="Print label">
             <Link href={`/admin/shipments/${record.id}/print`} target="_blank" className={styles.iconAction}>
               <PrinterOutlined />
@@ -1096,6 +1123,23 @@ function ShipmentsPageInner() {
         sampleRows={SAMPLE_SHIPMENT_ROWS}
         onImport={handleImportShipments}
         onSuccess={() => setReloadKey((k) => k + 1)}
+      />
+
+      <EditShipmentModal
+        open={Boolean(editingShipment)}
+        shipment={editingShipment}
+        onClose={() => setEditingShipment(null)}
+        onSuccess={() => setReloadKey((k) => k + 1)}
+      />
+
+      <DeleteImpactModal
+        open={Boolean(deletingShipment)}
+        title="Delete Shipment"
+        entityLabel={deletingShipment ? `#${deletingShipment.tracking_number || deletingShipment.id}` : ""}
+        impactUrl={deletingShipment?.id ? `/v1/admin/shipments/${deletingShipment.id}/delete-impact` : null}
+        deleteUrl={deletingShipment?.id ? `/v1/admin/shipments/${deletingShipment.id}` : null}
+        onClose={() => setDeletingShipment(null)}
+        onDeleted={() => setReloadKey((k) => k + 1)}
       />
     </div>
   );

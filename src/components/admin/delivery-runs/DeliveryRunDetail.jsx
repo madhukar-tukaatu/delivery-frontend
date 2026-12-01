@@ -30,6 +30,7 @@ import {
   ArrowUpOutlined,
   CheckCircleOutlined,
   DeleteOutlined,
+  EditOutlined,
   EnvironmentOutlined,
   OrderedListOutlined,
   PlusOutlined,
@@ -135,7 +136,12 @@ function RiderSelect({ riders, value, onChange, loading }) {
  * Selected DR on the right side of the board: parcels in stop order with
  * outcome chips, and the actions that fit the run's status.
  */
-export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, onChanged }) {
+import { usePermissions } from "@/hooks/usePermission";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import api from "@/lib/api";
+
+export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, refreshTick = 0, onChanged }) {
+  const { can } = usePermissions();
   const [run, setRun] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
@@ -150,6 +156,9 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
   const [addKeys, setAddKeys] = useState([]);
   const [cancelModal, setCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [editRunModal, setEditRunModal] = useState(false);
+  const [editRunForm, setEditRunForm] = useState({ vehicle_type: "", notes: "" });
+  const [deleteRunModal, setDeleteRunModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
   const [closeForm, setCloseForm] = useState({ cash_received: 0, deposit_cash: true, notes: "", items: {} });
   const [mapModal, setMapModal] = useState(false);
@@ -177,21 +186,31 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
     load();
   }, [load]);
 
+  const loadSilent = useCallback(async () => {
+    if (!runId) return;
+    try {
+      const data = await getDeliveryRun(runId, branchId);
+      if (data?.id) setRun(data);
+    } catch {
+      // keep the last good copy
+    }
+  }, [runId, branchId]);
+
+  useEffect(() => {
+    if (!refreshTick) return;
+    loadSilent();
+  }, [refreshTick, loadSilent]);
+
   // Live bag progress while the rider collects (and stop updates while out).
   const liveStatus = run?.status;
   useEffect(() => {
     if (!runId || !["assigned", "out_for_delivery"].includes(liveStatus)) return undefined;
-    const id = setInterval(async () => {
+    const id = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      try {
-        const data = await getDeliveryRun(runId, branchId);
-        if (data?.id) setRun(data);
-      } catch {
-        // keep the last good copy
-      }
+      loadSilent();
     }, 15000);
     return () => clearInterval(id);
-  }, [runId, branchId, liveStatus]);
+  }, [runId, liveStatus, loadSilent]);
 
   const items = useMemo(() => (run?.items || []).filter((i) => i.status !== "removed"), [run]);
   const removed = useMemo(() => (run?.items || []).filter((i) => i.status === "removed"), [run]);
@@ -606,6 +625,22 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
                   Close &amp; reconcile
                 </Button>
               ) : null}
+              {(can("delivery_runs.edit") || can("deliveries.edit") || can("deliveries.update")) ? (
+                <Button
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    setEditRunForm({ vehicle_type: run?.vehicle_type || "", notes: run?.notes || "" });
+                    setEditRunModal(true);
+                  }}
+                >
+                  Edit run
+                </Button>
+              ) : null}
+              {(can("delivery_runs.delete") || can("deliveries.delete")) ? (
+                <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteRunModal(true)}>
+                  Delete run
+                </Button>
+              ) : null}
             </Space>
           ) : null}
 
@@ -782,6 +817,55 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
           onChange={(e) => setCancelReason(e.target.value)}
         />
       </Modal>
+
+      <Modal
+        title={`Edit ${run?.run_number || "run"}`}
+        open={editRunModal}
+        onCancel={() => setEditRunModal(false)}
+        okText="Save"
+        confirmLoading={busy === "edit-run"}
+        onOk={async () => {
+          const ok = await act("edit-run", () =>
+            api.put(`/admin/deliveries/runs/${run.id}`, editRunForm).then((r) => r.data)
+          );
+          if (ok) setEditRunModal(false);
+        }}
+      >
+        <Space direction="vertical" style={{ width: "100%", marginTop: 8 }} size={10}>
+          <div>
+            <Text strong>Vehicle Type</Text>
+            <Select
+              style={{ width: "100%", marginTop: 4 }}
+              value={editRunForm.vehicle_type || undefined}
+              onChange={(v) => setEditRunForm((p) => ({ ...p, vehicle_type: v }))}
+              allowClear
+              options={["bike", "scooter", "cycle", "van", "pickup", "on_foot", "other"].map((v) => ({ value: v, label: v }))}
+            />
+          </div>
+          <div>
+            <Text strong>Notes</Text>
+            <Input.TextArea
+              rows={3}
+              style={{ marginTop: 4 }}
+              value={editRunForm.notes}
+              onChange={(e) => setEditRunForm((p) => ({ ...p, notes: e.target.value }))}
+            />
+          </div>
+        </Space>
+      </Modal>
+
+      <DeleteImpactModal
+        open={deleteRunModal}
+        title="Delete Delivery Run"
+        entityLabel={run?.run_number || ""}
+        impactUrl={run?.id ? `/v1/admin/deliveries/runs/${run.id}/delete-impact` : null}
+        deleteUrl={run?.id ? `/v1/admin/deliveries/runs/${run.id}` : null}
+        onClose={() => setDeleteRunModal(false)}
+        onDeleted={() => {
+          setDeleteRunModal(false);
+          onChanged?.();
+        }}
+      />
 
       <Modal
         title={`Close & reconcile ${run?.run_number || ""}`}

@@ -68,6 +68,7 @@ import {
   resendPickupCallback,
   receivePickupShipment,
   rejectPickupShipment,
+  detachPickupShipment,
   reconcilePickup,
 } from "@/services/admin/pickupService";
 
@@ -606,8 +607,8 @@ export default function AdminPickupsPage() {
   }, [search]);
 
   const load = useCallback(
-    async (page = 1, pageSize = 10) => {
-      setLoading(true);
+    async (page = 1, pageSize = 10, { silent = false } = {}) => {
+      if (!silent) setLoading(true);
       try {
         const result = await getPickups({
           page,
@@ -719,7 +720,7 @@ export default function AdminPickupsPage() {
   const { realtimeConnected } = useAdminRealtime({
     channelName: "admin.pickups",
     onRefresh: () => {
-      load(pagination.current, pagination.pageSize);
+      load(pagination.current, pagination.pageSize, { silent: true });
       loadSummary();
     },
   });
@@ -740,14 +741,22 @@ export default function AdminPickupsPage() {
           merchant_id: merchantFilter || undefined,
         };
         const first = await getPickups(params);
+        if (cancelled) return;
         let list = first.list ?? [];
+        setMapRows(list);
+        setMapLoading(false);
+
         const pageSize = first.pageSize || 100;
-        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 5);
+        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 10);
         for (let page = 2; page <= pages; page += 1) {
+          if (cancelled) return;
           const next = await getPickups({ ...params, page });
-          list = list.concat(next.list ?? []);
+          if (cancelled) return;
+          const nextList = next.list ?? [];
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          setMapRows(list);
         }
-        if (!cancelled) setMapRows(list);
       } catch (error) {
         if (!cancelled) {
           message.error(error?.response?.data?.message || "Could not load pickups for the map.");
@@ -1009,6 +1018,29 @@ export default function AdminPickupsPage() {
     setRejectTarget(shipment);
     rejectForm.resetFields();
     setRejectOpen(true);
+  };
+
+  const [detachingId, setDetachingId] = useState(null);
+  const handleDetach = async (shipment) => {
+    if (!detail || !shipment?.id) return;
+    setDetachingId(shipment.id);
+    try {
+      await detachPickupShipment(
+        getPickupId(detail),
+        shipment.id,
+        "Detached from pickup (not collected)",
+      );
+      message.success(
+        `${shipment.tracking_number || "Shipment"} detached and returned to awaiting pickup.`,
+      );
+      await afterMutation();
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Failed to detach shipment.",
+      );
+    } finally {
+      setDetachingId(null);
+    }
   };
 
   const submitReject = async () => {
@@ -2094,9 +2126,22 @@ export default function AdminPickupsPage() {
                                 ) : null}
                               </Space>
                             ) : (
-                              <Tag style={{ margin: 0 }}>
-                                {custody?.label ?? "Waiting"}
-                              </Tag>
+                              <Space size={6}>
+                                <Tag style={{ margin: 0 }}>
+                                  {custody?.label ?? "Waiting"}
+                                </Tag>
+                                {!["completed", "failed", "cancelled"].includes(detail?.status) &&
+                                ["awaiting_pickup", "pickup_assigned"].includes(s?.status) ? (
+                                  <Button
+                                    size="small"
+                                    danger
+                                    loading={detachingId === s.id}
+                                    onClick={() => handleDetach(s)}
+                                  >
+                                    Detach
+                                  </Button>
+                                ) : null}
+                              </Space>
                             )
                           ) : null}
                         </Space>

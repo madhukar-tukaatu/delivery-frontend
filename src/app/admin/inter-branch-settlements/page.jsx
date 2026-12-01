@@ -59,6 +59,7 @@ import { RoutePath } from "@/components/admin/billing/interBranchKit";
 import ShipmentSettlementDrawer from "@/components/admin/billing/ShipmentSettlementDrawer";
 import ShipmentSplitTable from "@/components/admin/billing/ShipmentSplitTable";
 import CounterpartyBreakdownDrawer from "@/components/admin/billing/CounterpartyBreakdownDrawer";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 
 const { Text, Paragraph } = Typography;
 
@@ -429,6 +430,7 @@ export default function InterBranchSettlementsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [settleId, setSettleId] = useState(null);
   const [cpDrawer, setCpDrawer] = useState({ open: false, id: null, name: "" });
+  const [deleteStmt, setDeleteStmt] = useState(null);
   const [payRef, setPayRef] = useState({ open: false, id: null, ref: "" });
   const [hamro, setHamro] = useState(null);
   const [genRange, setGenRange] = useState(null);
@@ -1038,7 +1040,18 @@ export default function InterBranchSettlementsPage() {
         width={Math.min(1080, typeof window !== "undefined" ? window.innerWidth : 1080)}
         onClose={() => setDetail(null)}
         title={detail?.statement_number || "Statement"}
-        extra={detail?.status ? <StatementActions st={detail} /> : null}
+        extra={
+          detail?.status ? (
+            <Space>
+              <StatementActions st={detail} />
+              {can("inter_branch_settlements.delete") && (
+                <Button danger size="small" onClick={() => setDeleteStmt(detail)}>
+                  Delete
+                </Button>
+              )}
+            </Space>
+          ) : null
+        }
       >
         {detailLoading && !detail?.statement_number ? (
           <Skeleton active paragraph={{ rows: 8 }} />
@@ -1120,6 +1133,20 @@ export default function InterBranchSettlementsPage() {
       </Drawer>
 
       <ShipmentSettlementDrawer open={!!settleId} shipmentId={settleId} onClose={() => setSettleId(null)} />
+
+      <DeleteImpactModal
+        open={Boolean(deleteStmt)}
+        title="Delete Inter-Branch Statement"
+        entityLabel={deleteStmt?.statement_number || (deleteStmt ? `#${deleteStmt.id}` : "")}
+        impactUrl={deleteStmt?.id ? `/v1/admin/inter-branch-settlements/${deleteStmt.id}/delete-impact` : null}
+        deleteUrl={deleteStmt?.id ? `/v1/admin/inter-branch-settlements/${deleteStmt.id}` : null}
+        onClose={() => setDeleteStmt(null)}
+        onDeleted={() => {
+          setDeleteStmt(null);
+          setDetail(null);
+          loadAll();
+        }}
+      />
 
       <CounterpartyBreakdownDrawer
         open={cpDrawer.open}

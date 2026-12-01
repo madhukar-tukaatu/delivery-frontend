@@ -234,6 +234,18 @@ export async function rejectPickupShipment(
   return unwrap(response);
 }
 
+export async function detachPickupShipment(pickupId, shipmentId, reason = "") {
+  if (!pickupId) throw new Error("Pickup ID is required.");
+  if (!shipmentId) throw new Error("Shipment ID is required.");
+
+  const response = await api.post(
+    `/admin/pickups/${pickupId}/shipments/${shipmentId}/detach`,
+    reason?.trim() ? { reason: reason.trim() } : {},
+  );
+
+  return unwrap(response);
+}
+
 export async function transferPickup(id, staffId, reason) {
   if (!id) {
     throw new Error("Pickup ID is required.");

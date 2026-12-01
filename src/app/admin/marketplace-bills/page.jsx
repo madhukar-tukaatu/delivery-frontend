@@ -3,6 +3,7 @@
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
+  DeleteOutlined,
   DollarOutlined,
   ExclamationCircleOutlined,
   FileDoneOutlined,
@@ -43,6 +44,7 @@ import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 import StatCard, { StatCardGrid } from "@/components/admin/ui/StatCard";
 import BranchScopeNotice, { useIsFinanceHq } from "@/components/admin/billing/BranchScopeNotice";
 import {
@@ -118,6 +120,7 @@ export default function MarketplaceBillsPage() {
   const [review, setReview] = useState(null); // ready group being reviewed
   const [detail, setDetail] = useState(null); // {id, data, loading}
   const [payBill, setPayBill] = useState(null);
+  const [deleteBill, setDeleteBill] = useState(null);
   const [reopenBill, setReopenBill] = useState(null);
   const [reversal, setReversal] = useState(null); // {bill, payment}
 
@@ -245,6 +248,9 @@ export default function MarketplaceBillsPage() {
       cancellable && can("marketplace_bills.cancel_bill") ? { type: "divider" } : null,
       cancellable && can("marketplace_bills.cancel_bill")
         ? { key: "cancel", danger: true, label: "Cancel bill", onClick: () => confirmCancel(b) }
+        : null,
+      can("marketplace_bills.delete")
+        ? { key: "delete", icon: <DeleteOutlined />, danger: true, label: "Delete bill", onClick: () => setDeleteBill(b) }
         : null,
     ].filter(Boolean);
     return items;
@@ -719,6 +725,20 @@ export default function MarketplaceBillsPage() {
           setReview(null);
           load();
           if (bill?.id) openDetail(bill.id);
+        }}
+      />
+
+      <DeleteImpactModal
+        open={Boolean(deleteBill)}
+        title="Delete Marketplace Bill"
+        entityLabel={deleteBill?.bill_number || ""}
+        impactUrl={deleteBill?.id ? `/v1/admin/marketplace-bills/${deleteBill.id}/delete-impact` : null}
+        deleteUrl={deleteBill?.id ? `/v1/admin/marketplace-bills/${deleteBill.id}` : null}
+        onClose={() => setDeleteBill(null)}
+        onDeleted={() => {
+          setDeleteBill(null);
+          setDetail(null);
+          load();
         }}
       />
 

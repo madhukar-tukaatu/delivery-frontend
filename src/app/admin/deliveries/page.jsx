@@ -374,6 +374,8 @@ export default function DeliveriesPage() {
     (list || []).forEach((r) => rowsById.current.set(r.id, r));
   }, []);
 
+  const silentVersionRef = useRef(-1);
+
   const load = useCallback(
     async (page = 1, pageSize = 10, { force = false } = {}) => {
       const key = JSON.stringify({ ...baseParams, page, pageSize, version });
@@ -384,7 +386,8 @@ export default function DeliveriesPage() {
         return;
       }
       const seq = ++listSeq.current;
-      setLoading(true);
+      const isSilent = silentVersionRef.current === version;
+      if (!isSilent) setLoading(true);
       try {
         const result = await getDeliveries({ ...baseParams, page, per_page: pageSize });
         if (seq !== listSeq.current) return; // a newer request won
@@ -444,21 +447,30 @@ export default function DeliveriesPage() {
     }
     let cancelled = false;
     (async () => {
-      setMapLoading(true);
+      const isSilent = silentVersionRef.current === version;
+      if (!isSilent) setMapLoading(true);
       try {
         const params = { ...baseParams, page: 1, per_page: 100 };
         const first = await getDeliveries(params);
-        let list = first.list ?? [];
-        const pageSize = first.pageSize || 100;
-        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 5);
-        for (let page = 2; page <= pages; page += 1) {
-          const next = await getDeliveries({ ...params, page });
-          list = list.concat(next.list ?? []);
-        }
         if (cancelled) return;
-        mapCache.current.set(key, list);
+        let list = first.list ?? [];
         rememberRows(list);
         setMapRows(list);
+        setMapLoading(false);
+
+        const pageSize = first.pageSize || 100;
+        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 10);
+        for (let page = 2; page <= pages; page += 1) {
+          if (cancelled) return;
+          const next = await getDeliveries({ ...params, page });
+          if (cancelled) return;
+          const nextList = next.list ?? [];
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          rememberRows(nextList);
+          setMapRows(list);
+        }
+        mapCache.current.set(key, list);
       } catch (error) {
         if (!cancelled) {
           message.error(error?.response?.data?.message || "Could not load deliveries for the map.");
@@ -481,11 +493,21 @@ export default function DeliveriesPage() {
     refreshMenuBadges();
   }, []);
 
+  /** Socket updates should refresh data in place without toggling loading spinners. */
+  const silentRefresh = useCallback(() => {
+    listCache.current.clear();
+    mapCache.current.clear();
+    setVersion((v) => {
+      const next = v + 1;
+      silentVersionRef.current = next;
+      return next;
+    });
+    refreshMenuBadges();
+  }, []);
+
   const { realtimeConnected } = useAdminRealtime({
     channelName: "admin.deliveries",
-    onRefresh: () => {
-      refresh();
-    },
+    onRefresh: silentRefresh,
   });
 
   const changeStatus = useCallback((key) => {
@@ -1426,7 +1448,13 @@ export default function DeliveriesPage() {
         title={<Space><NodeIndexOutlined style={{ color: BRAND }} />Delivery run</Space>}
       >
         {openRunId ? (
-          <DeliveryRunDetail runId={openRunId} branchId={branchId || null} canManage={canCreateRun} onChanged={refresh} />
+          <DeliveryRunDetail
+            runId={openRunId}
+            branchId={branchId || null}
+            canManage={canCreateRun}
+            refreshTick={version}
+            onChanged={refresh}
+          />
         ) : null}
       </Modal>
 

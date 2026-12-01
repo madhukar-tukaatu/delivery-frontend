@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -527,19 +528,47 @@ export default function BranchOfficesPage() {
     [buildParams],
   );
 
+  const mapSeqRef = useRef(0);
+
   const loadMapData = useCallback(
     async (overrides = {}) => {
+      const seq = ++mapSeqRef.current;
       try {
         setMapLoading(true);
-        const response = await getBranches({
-          all: 1,
+        const baseParams = {
+          per_page: 100,
           ...buildParams(overrides),
+        };
+        const firstRes = await getBranches({
+          ...baseParams,
+          page: 1,
         });
-        setMapBranches(normalizeRows(response));
+        if (seq !== mapSeqRef.current) return;
+
+        let list = normalizeRows(firstRes);
+        setMapBranches(list);
+        setMapLoading(false);
+
+        const lastPage = Math.min(
+          Number(firstRes?.data?.last_page ?? firstRes?.last_page ?? 1) || 1,
+          20,
+        );
+        for (let page = 2; page <= lastPage; page += 1) {
+          if (seq !== mapSeqRef.current) return;
+          const nextRes = await getBranches({
+            ...baseParams,
+            page,
+          });
+          if (seq !== mapSeqRef.current) return;
+          const nextList = normalizeRows(nextRes);
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          setMapBranches(list);
+        }
       } catch {
         // Keep the list usable if map data fails.
       } finally {
-        setMapLoading(false);
+        if (seq === mapSeqRef.current) setMapLoading(false);
       }
     },
     [buildParams],

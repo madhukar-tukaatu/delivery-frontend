@@ -539,6 +539,33 @@ export async function staffCollectPickupShipment(
 }
 
 /**
+ * Detach an uncollected / missing shipment from an active pickup.
+ *
+ * POST
+ * /staff/pickups/{pickup}/shipments/{shipment}/detach
+ */
+export async function staffDetachPickupShipment(
+  pickupId,
+  shipmentId,
+  payload = {}
+) {
+  if (!pickupId) {
+    throw new Error("Pickup ID is required.");
+  }
+
+  if (!shipmentId) {
+    throw new Error("Shipment ID is required.");
+  }
+
+  const response = await api.post(
+    `/staff/pickups/${pickupId}/shipments/${shipmentId}/detach`,
+    payload
+  );
+
+  return unwrap(response);
+}
+
+/**
  * Complete pickup.
  *
  * POST /staff/pickups/{id}/complete

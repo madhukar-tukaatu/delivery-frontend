@@ -2431,11 +2431,12 @@ export default function TransfersPage() {
   }, [outboundRows, availableRoutes, viewMode, activeParentTab, activeSubTab, selectedNextHopKey]);
 
   // Load outbound (optionally filtered by selected transfer route)
+  const silentRefreshRef = useRef(false);
   const outboundLoadingRef = useRef(false);
   const loadOutbound = useCallback(async (page = 1, pageSize = 20) => {
     if (outboundLoadingRef.current) return;
     outboundLoadingRef.current = true;
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const baseParams = {
         page,
@@ -2569,7 +2570,7 @@ export default function TransfersPage() {
 
   // Load inbound
   const loadInbound = useCallback(async (page = 1, pageSize = 20) => {
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const inboundParams = { page, per_page: pageSize, direction: "inbound", search: debouncedSearch || undefined };
       if (selectedBranchId) {
@@ -2587,7 +2588,7 @@ export default function TransfersPage() {
 
   // Load sent (outbounded): everything the branch dispatched, any later state
   const loadSent = useCallback(async (page = 1, pageSize = 20) => {
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const params = { page, per_page: pageSize, direction: "sent", search: debouncedSearch || undefined };
       if (selectedBranchId) params.branch_id = selectedBranchId;
@@ -2605,7 +2606,7 @@ export default function TransfersPage() {
 
   // Load received: everything that arrived at the branch, any later state
   const loadReceived = useCallback(async (page = 1, pageSize = 20) => {
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const receivedParams = { page, per_page: pageSize, search: debouncedSearch || undefined };
       if (selectedBranchId) {
@@ -2629,7 +2630,7 @@ export default function TransfersPage() {
 
   // Load completed
   const loadCompleted = useCallback(async (page = 1, pageSize = 20) => {
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const params = { page, per_page: pageSize, search: debouncedSearch || undefined };
       if (selectedBranchId) {
@@ -2652,7 +2653,7 @@ export default function TransfersPage() {
 
   // Load history
   const loadHistory = useCallback(async (page = 1, pageSize = 20) => {
-    setLoading(true);
+    if (!silentRefreshRef.current) setLoading(true);
     try {
       const params = { page, per_page: pageSize, search: debouncedSearch || undefined };
       if (selectedBranchId) {
@@ -2683,30 +2684,35 @@ export default function TransfersPage() {
   const pageCurrent = pagination.current;
   const pageSizeNow = pagination.pageSize;
   const loadData = useCallback(async () => {
-    setSelectedRowKeys([]);
+    const isSilent = silentRefreshRef.current;
+    if (!isSilent) setSelectedRowKeys([]);
     // Map parent/sub tabs to actual data tabs
     const actualTab = getActiveTab();
-    switch (actualTab) {
-      case "outbound":
-        await loadOutbound(pageCurrent, pageSizeNow);
-        break;
-      case "sent":
-        await loadSent();
-        break;
-      case "inbound":
-        await loadInbound();
-        break;
-      case "received":
-        await loadReceived();
-        break;
-      case "completed":
-        await loadCompleted();
-        break;
-      case "history":
-        await loadHistory();
-        break;
-      default:
-        break;
+    try {
+      switch (actualTab) {
+        case "outbound":
+          await loadOutbound(pageCurrent, pageSizeNow);
+          break;
+        case "sent":
+          await loadSent();
+          break;
+        case "inbound":
+          await loadInbound();
+          break;
+        case "received":
+          await loadReceived();
+          break;
+        case "completed":
+          await loadCompleted();
+          break;
+        case "history":
+          await loadHistory();
+          break;
+        default:
+          break;
+      }
+    } finally {
+      silentRefreshRef.current = false;
     }
   }, [activeParentTab, activeSubTab, pageCurrent, pageSizeNow, loadOutbound, loadSent, loadInbound, loadReceived, loadCompleted, loadHistory]);
 
@@ -2794,6 +2800,7 @@ export default function TransfersPage() {
   const { realtimeConnected } = useAdminRealtime({
     channelName: "admin.transfers",
     onRefresh: () => {
+      silentRefreshRef.current = true;
       refresh();
     },
   });

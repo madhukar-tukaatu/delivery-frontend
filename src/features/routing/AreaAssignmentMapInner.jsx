@@ -227,15 +227,34 @@ export default function AreaAssignmentMapInner({
     return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
   }, [placed]);
 
+  const [listLimit, setListLimit] = useState(60);
+  const placedStops = useMemo(() => visible.filter((stop) => stop.point), [visible]);
+  const [plottedCount, setPlottedCount] = useState(1);
+
+  useEffect(() => {
+    setListLimit(60);
+    setPlottedCount(1);
+  }, [query, statusFilter, areaFilter, vehicleFilter]);
+
+  useEffect(() => {
+    if (plottedCount >= placedStops.length) return undefined;
+    const step = placedStops.length <= 30 ? 1 : placedStops.length <= 150 ? 5 : 15;
+    const delay = placedStops.length <= 30 ? 45 : 30;
+    const timer = setTimeout(() => {
+      setPlottedCount((c) => Math.min(placedStops.length, c + step));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [plottedCount, placedStops.length]);
+
   const groups = useMemo(() => {
     const map = new Map();
-    visible.forEach((stop) => {
+    visible.slice(0, listLimit).forEach((stop) => {
       const area = (stop.area || 'Unknown area').trim() || 'Unknown area';
       if (!map.has(area)) map.set(area, []);
       map.get(area).push(stop);
     });
     return [...map.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  }, [visible]);
+  }, [visible, listLimit]);
 
   const legend = useMemo(() => {
     if (controlled) {
@@ -321,7 +340,7 @@ export default function AreaAssignmentMapInner({
   const noun = mode === 'delivery' ? 'deliveries' : 'pickups';
 
   return (
-    <Card title={`Coverage map · ${noun}`} loading={loading} style={{ marginBottom: 16 }}>
+    <Card title={`Coverage map · ${noun}`} loading={loading && stops.length === 0} style={{ marginBottom: 16 }}>
       {legend.length > 0 && (
         <Space wrap size={[6, 6]} style={{ marginBottom: 12 }}>
           {legend.map((item) => (
@@ -584,18 +603,32 @@ export default function AreaAssignmentMapInner({
                   </div>
                 ))
               )}
+              {visible.length > listLimit && (
+                <div style={{ textAlign: "center", padding: "8px 0" }}>
+                  <Button size="small" onClick={() => setListLimit((n) => n + 60)}>
+                    Show more ({visible.length - listLimit} remaining)
+                  </Button>
+                </div>
+              )}
             </div>
           </Space>
         </Col>
         <Col xs={24} md={16}>
-          <div style={{ height: 520, borderRadius: 10, overflow: 'hidden', border: '1px solid #eee' }}>
+          <div style={{ position: 'relative', height: 520, borderRadius: 10, overflow: 'hidden', border: '1px solid #eee' }}>
+            {plottedCount < placedStops.length && (
+              <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 1000, pointerEvents: 'none' }}>
+                <Tag color="processing" style={{ margin: 0, fontWeight: 600, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' }}>
+                  Plotting {Math.min(plottedCount, placedStops.length)} / {placedStops.length} pins…
+                </Tag>
+              </div>
+            )}
             <MapContainer center={[27.69, 85.36]} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
               <TileLayer
                 attribution='&copy; OpenStreetMap'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <Fit points={route?.positions?.length ? route.positions.map(([lat, lng]) => ({ lat, lng })) : points} />
-              {visible.filter((stop) => stop.point).map((stop) => (
+              {placedStops.slice(0, plottedCount).map((stop) => (
                 <Marker
                   key={stop.id}
                   position={[stop.point.lat, stop.point.lng]}

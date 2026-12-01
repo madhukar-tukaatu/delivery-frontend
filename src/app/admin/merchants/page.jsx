@@ -5,7 +5,10 @@ import Link from "next/link";
 import {
   Button,
   Card,
+  Form,
   Input,
+  Modal,
+  Popconfirm,
   Space,
   Table,
   Tag,
@@ -13,6 +16,8 @@ import {
   message,
 } from "antd";
 import {
+  DeleteOutlined,
+  PlusOutlined,
   ShopOutlined,
   EyeOutlined,
   SearchOutlined,
@@ -70,6 +75,11 @@ export default function MerchantsPage() {
 
   const canViewMerchants = can("merchants.view");
   const canCreateMerchants = can("merchants.create");
+  const canDeleteMerchants = can("merchants.delete");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createForm] = Form.useForm();
 
   const load = useCallback(
     async (page = 1, pageSize = 15, currentSearch = "") => {
@@ -274,18 +284,39 @@ export default function MerchantsPage() {
     {
       title: "Action",
       key: "action",
-      width: 70,
+      width: 100,
       align: "center",
       render: (_, row) => (
-        <Link href={`/admin/merchants/${row.id}`} onClick={(e) => e.stopPropagation()}>
-          <Button
-            type="text"
-            size="small"
-            icon={<EyeOutlined />}
-            style={{ color: "#0891B2" }}
-            title="View merchant (open in new tab)"
-          />
-        </Link>
+        <Space size={4} onClick={(e) => e.stopPropagation()}>
+          <Link href={`/admin/merchants/${row.id}`}>
+            <Button
+              type="text"
+              size="small"
+              icon={<EyeOutlined />}
+              style={{ color: "#0891B2" }}
+              title="View merchant (open in new tab)"
+            />
+          </Link>
+          {canDeleteMerchants && (
+            <Popconfirm
+              title={`Delete ${row.name}?`}
+              description="This will remove the merchant account."
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+              onConfirm={async () => {
+                try {
+                  await api.delete(`/v1/admin/merchants/${row.id}`);
+                  message.success("Merchant deleted.");
+                  load(pagination.current, pagination.pageSize, search);
+                } catch (err) {
+                  message.error(err?.response?.data?.message || err?.message || "Failed to delete merchant.");
+                }
+              }}
+            >
+              <Button type="text" danger size="small" icon={<DeleteOutlined />} title="Delete merchant" />
+            </Popconfirm>
+          )}
+        </Space>
       ),
     },
   ];
@@ -318,16 +349,28 @@ export default function MerchantsPage() {
         icon={<ShopOutlined />}
         breadcrumb={[{ title: "Admin" }, { title: "Merchants" }]}
         actions={
-          <ExportImportToolbar
-            entityTitle="Merchants"
-            columns={MERCHANT_COLUMNS}
-            data={rows}
-            sampleRows={SAMPLE_MERCHANT_ROWS}
-            onExportAll={handleExportAll}
-            onImport={canCreateMerchants ? handleImportMerchants : null}
-            onRefresh={() => load(pagination.current, pagination.pageSize, search)}
-            loading={loading}
-          />
+          <Space>
+            {canCreateMerchants && (
+              <Button
+                type="primary"
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={() => setCreateOpen(true)}
+              >
+                New Merchant
+              </Button>
+            )}
+            <ExportImportToolbar
+              entityTitle="Merchants"
+              columns={MERCHANT_COLUMNS}
+              data={rows}
+              sampleRows={SAMPLE_MERCHANT_ROWS}
+              onExportAll={handleExportAll}
+              onImport={canCreateMerchants ? handleImportMerchants : null}
+              onRefresh={() => load(pagination.current, pagination.pageSize, search)}
+              loading={loading}
+            />
+          </Space>
         }
       />
 
@@ -388,6 +431,59 @@ export default function MerchantsPage() {
           })}
         />
       </Card>
+
+      <Modal
+        open={createOpen}
+        title="Create Merchant"
+        onCancel={() => setCreateOpen(false)}
+        confirmLoading={creating}
+        okText="Create Merchant"
+        onOk={async () => {
+          try {
+            const values = await createForm.validateFields();
+            setCreating(true);
+            await api.post("/v1/admin/merchants", {
+              ...values,
+              branch_id: branchId || undefined,
+            });
+            message.success("Merchant created.");
+            createForm.resetFields();
+            setCreateOpen(false);
+            load(1, pagination.pageSize, search);
+          } catch (err) {
+            if (!err?.errorFields) {
+              message.error(err?.response?.data?.message || err?.message || "Failed to create merchant.");
+            }
+          } finally {
+            setCreating(false);
+          }
+        }}
+        destroyOnClose
+      >
+        <Form form={createForm} layout="vertical" style={{ marginTop: 12 }}>
+          <Form.Item name="name" label="Store / Merchant Name" rules={[{ required: true, message: "Name is required" }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="owner_name" label="Owner Name">
+            <Input />
+          </Form.Item>
+          <Form.Item name="phone" label="Phone" rules={[{ required: true, message: "Phone is required" }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="email" label="Email" rules={[{ type: "email", message: "Valid email required" }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="city" label="City">
+            <Input />
+          </Form.Item>
+          <Form.Item name="address" label="Address">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="pan_number" label="PAN / VAT">
+            <Input />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Space>
   );
 }
