@@ -228,10 +228,23 @@ export default function AreaAssignmentMapInner({
   }, [placed]);
 
   const [listLimit, setListLimit] = useState(60);
+  const placedStops = useMemo(() => visible.filter((stop) => stop.point), [visible]);
+  const [plottedCount, setPlottedCount] = useState(1);
 
   useEffect(() => {
     setListLimit(60);
+    setPlottedCount(1);
   }, [query, statusFilter, areaFilter, vehicleFilter]);
+
+  useEffect(() => {
+    if (plottedCount >= placedStops.length) return undefined;
+    const step = placedStops.length <= 30 ? 1 : placedStops.length <= 150 ? 5 : 15;
+    const delay = placedStops.length <= 30 ? 45 : 30;
+    const timer = setTimeout(() => {
+      setPlottedCount((c) => Math.min(placedStops.length, c + step));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [plottedCount, placedStops.length]);
 
   const groups = useMemo(() => {
     const map = new Map();
@@ -601,14 +614,21 @@ export default function AreaAssignmentMapInner({
           </Space>
         </Col>
         <Col xs={24} md={16}>
-          <div style={{ height: 520, borderRadius: 10, overflow: 'hidden', border: '1px solid #eee' }}>
+          <div style={{ position: 'relative', height: 520, borderRadius: 10, overflow: 'hidden', border: '1px solid #eee' }}>
+            {plottedCount < placedStops.length && (
+              <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 1000, pointerEvents: 'none' }}>
+                <Tag color="processing" style={{ margin: 0, fontWeight: 600, boxShadow: '0 2px 6px rgba(0,0,0,0.12)' }}>
+                  Plotting {Math.min(plottedCount, placedStops.length)} / {placedStops.length} pins…
+                </Tag>
+              </div>
+            )}
             <MapContainer center={[27.69, 85.36]} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
               <TileLayer
                 attribution='&copy; OpenStreetMap'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <Fit points={route?.positions?.length ? route.positions.map(([lat, lng]) => ({ lat, lng })) : points} />
-              {visible.filter((stop) => stop.point).map((stop) => (
+              {placedStops.slice(0, plottedCount).map((stop) => (
                 <Marker
                   key={stop.id}
                   position={[stop.point.lat, stop.point.lng]}
