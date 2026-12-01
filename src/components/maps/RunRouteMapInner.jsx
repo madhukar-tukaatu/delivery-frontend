@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Card, Col, Empty, Row, Space, Tag, Tooltip, Typography, message } from "antd";
+import { Button, Card, Col, Empty, Grid, Row, Space, Tag, Tooltip, Typography, message } from "antd";
 import {
   CarOutlined,
   CheckCircleOutlined,
@@ -404,6 +404,8 @@ export default function RunRouteMapInner({
   height = "520px",
   onRefresh = null,
 }) {
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md !== undefined ? !screens.md : typeof window !== "undefined" && window.innerWidth < 768;
   const [selectedStopId, setSelectedStopId] = useState(null);
   const [panTarget, setPanTarget] = useState(null);
   const [routeData, setRouteData] = useState(null);
@@ -739,6 +741,8 @@ export default function RunRouteMapInner({
     ? height
     : "calc(100vh - 265px)";
 
+  const isFillHeight = isFullscreen || height === "100%";
+
   return (
     <div
       style={
@@ -757,8 +761,8 @@ export default function RunRouteMapInner({
               width: "100vw",
             }
           : {
-              height: "100%",
-              minHeight: "560px",
+              height: isMobile && !isFillHeight ? "auto" : "100%",
+              minHeight: isMobile ? "auto" : "560px",
               display: "flex",
               flexDirection: "column",
               width: "100%",
@@ -901,11 +905,13 @@ export default function RunRouteMapInner({
           border: "1px solid #e2e8f0",
           borderTop: "none",
           borderRadius: isFullscreen ? 0 : "0 0 8px 8px",
-          height: effectiveHeight,
-          minHeight: "520px",
+          height: isMobile ? (isFillHeight ? effectiveHeight : "auto") : effectiveHeight,
+          minHeight: isMobile ? "auto" : "520px",
+          flex: isMobile && isFillHeight ? 1 : undefined,
           display: "flex",
-          flexWrap: "nowrap",
-          overflow: "hidden",
+          flexWrap: isMobile ? "wrap" : "nowrap",
+          overflow: isMobile && !isFillHeight ? "visible" : "hidden",
+          overflowY: isMobile && isFillHeight ? "auto" : undefined,
         }}
       >
         {/* Left Side: Sequenced Stops List */}
@@ -915,9 +921,13 @@ export default function RunRouteMapInner({
           lg={8}
           xl={7}
           style={{
-            borderRight: "1px solid #e2e8f0",
+            order: isMobile ? 2 : undefined,
+            borderRight: isMobile ? "none" : "1px solid #e2e8f0",
+            borderTop: isMobile ? "1px solid #e2e8f0" : "none",
             background: "#f8fafc",
-            height: "100%",
+            height: isMobile ? (isFillHeight ? "40%" : "auto") : "100%",
+            maxHeight: isMobile && !isFillHeight ? "320px" : undefined,
+            minHeight: isMobile && isFillHeight ? "180px" : undefined,
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
@@ -1156,19 +1166,20 @@ export default function RunRouteMapInner({
           lg={16}
           xl={17}
           style={{
-            height: "100%",
-            minHeight: "520px",
+            order: isMobile ? 1 : undefined,
+            height: isMobile ? (isFillHeight ? "60%" : "360px") : "100%",
+            minHeight: isMobile ? "300px" : "520px",
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
             position: "relative",
           }}
         >
-          <div style={{ height: "100%", width: "100%", position: "relative", flex: 1, minHeight: "520px" }}>
+          <div style={{ height: "100%", width: "100%", position: "relative", flex: 1, minHeight: isMobile ? "300px" : "520px" }}>
             <MapContainer
               center={[branchCoords.lat, branchCoords.lng]}
               zoom={13}
-              style={{ height: "100%", width: "100%", minHeight: "520px" }}
+              style={{ height: "100%", width: "100%", minHeight: isMobile ? "300px" : "520px" }}
               scrollWheelZoom
             >
               <TileLayer
