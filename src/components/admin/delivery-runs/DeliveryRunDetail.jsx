@@ -138,7 +138,7 @@ function RiderSelect({ riders, value, onChange, loading }) {
  */
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
-import { apiFetch } from "@/lib/api";
+import api from "@/lib/api";
 
 export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, refreshTick = 0, onChanged }) {
   const { can } = usePermissions();
@@ -826,10 +826,7 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
         confirmLoading={busy === "edit-run"}
         onOk={async () => {
           const ok = await act("edit-run", () =>
-            apiFetch(`/v1/admin/deliveries/runs/${run.id}`, {
-              method: "PUT",
-              body: JSON.stringify(editRunForm),
-            })
+            api.put(`/admin/deliveries/runs/${run.id}`, editRunForm).then((r) => r.data)
           );
           if (ok) setEditRunModal(false);
         }}

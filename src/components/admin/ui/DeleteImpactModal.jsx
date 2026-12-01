@@ -3,10 +3,14 @@
 import { useEffect, useState } from "react";
 import { Alert, Checkbox, Descriptions, List, Modal, Space, Spin, Tag, Typography, message } from "antd";
 import { DeleteOutlined, ExclamationCircleOutlined, WarningOutlined } from "@ant-design/icons";
-import { apiFetch } from "@/lib/api";
+import api from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermission";
 
 const { Text } = Typography;
+
+function normalizePath(url) {
+  return typeof url === "string" ? url.replace(/^\/v1(?=\/)/, "") : url;
+}
 
 export default function DeleteImpactModal({
   open,
@@ -32,15 +36,16 @@ export default function DeleteImpactModal({
     setForce(false);
     setImpact(null);
 
-    apiFetch(impactUrl)
+    api
+      .get(normalizePath(impactUrl))
       .then((res) => {
         if (!cancelled) {
-          setImpact(res?.data ?? res);
+          setImpact(res?.data?.data ?? res?.data ?? res);
         }
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.message || "Failed to analyze deletion impact.");
+          setError(err?.response?.data?.message || err?.message || "Failed to analyze deletion impact.");
         }
       })
       .finally(() => {
@@ -58,15 +63,14 @@ export default function DeleteImpactModal({
       setDeleting(true);
       const separator = deleteUrl.includes("?") ? "&" : "?";
       const url = force ? `${deleteUrl}${separator}force=1` : deleteUrl;
-      await apiFetch(url, {
-        method: "DELETE",
-        body: JSON.stringify({ force }),
+      await api.delete(normalizePath(url), {
+        data: { force },
       });
       message.success(`${entityLabel || "Record"} deleted successfully.`);
       onDeleted?.();
       onClose?.();
     } catch (err) {
-      message.error(err?.message || "Failed to delete record.");
+      message.error(err?.response?.data?.message || err?.message || "Failed to delete record.");
     } finally {
       setDeleting(false);
     }

@@ -88,7 +88,7 @@ const ITEM_STATUS_META = {
 
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
-import { apiFetch } from "@/lib/api";
+import api from "@/lib/api";
 
 export default function PickupRunDetail({ runId, branchId = null, onBack = null, onRunUpdated = null, onOpenPickup = null }) {
   const { can } = usePermissions();
@@ -1147,10 +1147,7 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
         confirmLoading={busy === "edit-run"}
         onOk={async () => {
           const ok = await act("edit-run", () =>
-            apiFetch(`/v1/admin/pickups/runs/${run.id}`, {
-              method: "PUT",
-              body: JSON.stringify(editRunForm),
-            })
+            api.put(`/admin/pickups/runs/${run.id}`, editRunForm).then((r) => r.data)
           );
           if (ok) setEditRunModal(false);
         }}

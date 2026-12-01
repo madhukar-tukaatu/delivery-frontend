@@ -56,7 +56,7 @@ import {
 import { useShipmentDrawer } from "@/components/admin/shipments/ShipmentDrawerProvider";
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
-import { apiFetch } from "@/lib/api";
+import api from "@/lib/api";
 
 const {
   Title,
@@ -1360,16 +1360,13 @@ export default function PickupDetailPage() {
           try {
             const values = await editForm.validateFields();
             setEditSaving(true);
-            await apiFetch(`/v1/admin/pickups/${pickup.id}`, {
-              method: "PUT",
-              body: JSON.stringify(values),
-            });
+            await api.put(`/admin/pickups/${pickup.id}`, values);
             message.success("Pickup updated.");
             setEditModalOpen(false);
             loadPickup({ silent: true });
           } catch (err) {
             if (!err?.errorFields) {
-              message.error(err?.message || "Failed to update pickup.");
+              message.error(err?.response?.data?.message || err?.message || "Failed to update pickup.");
             }
           } finally {
             setEditSaving(false);

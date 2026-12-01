@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Col, Form, Input, InputNumber, Modal, Row, Select, message } from "antd";
-import { apiFetch } from "@/lib/api";
+import api from "@/lib/api";
 
 export default function EditShipmentModal({ open, shipment, onClose, onSuccess }) {
   const [form] = Form.useForm();
@@ -29,22 +29,19 @@ export default function EditShipmentModal({ open, shipment, onClose, onSuccess }
     try {
       const values = await form.validateFields();
       setSaving(true);
-      await apiFetch(`/v1/admin/shipments/${shipment.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          ...values,
-          delivery_address: values.receiver_address,
-          delivery_area: values.receiver_area,
-          delivery_city: values.receiver_city,
-          manual_branch_override: true,
-        }),
+      await api.put(`/admin/shipments/${shipment.id}`, {
+        ...values,
+        delivery_address: values.receiver_address,
+        delivery_area: values.receiver_area,
+        delivery_city: values.receiver_city,
+        manual_branch_override: true,
       });
       message.success(`Shipment #${shipment.tracking_number || shipment.id} updated.`);
       onSuccess?.();
       onClose?.();
     } catch (err) {
       if (err?.errorFields) return;
-      message.error(err?.message || "Failed to update shipment.");
+      message.error(err?.response?.data?.message || err?.message || "Failed to update shipment.");
     } finally {
       setSaving(false);
     }
