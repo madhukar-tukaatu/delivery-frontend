@@ -837,18 +837,41 @@ export function DeliveryRunsBoard({ branchId = null, canManage = false, reloadKe
     </Modal>
   );
 
+  const filterToolbar = (
+    <Card size="small" style={{ borderRadius: 10, marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <Space wrap size={8}>
+          <Radio.Group
+            size="small"
+            value={status}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            buttonStyle="solid"
+          >
+            {RUN_STATUS_FILTERS.map((opt) => (
+              <Radio.Button key={opt.value} value={opt.value}>
+                {opt.label}
+              </Radio.Button>
+            ))}
+          </Radio.Group>
+          <Input
+            size="small"
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="DR, rider or tracking..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: 210 }}
+          />
+        </Space>
+        {layoutSwitch}
+      </div>
+    </Card>
+  );
+
   if (layout === "cards") {
     return (
       <div>
-        <Card size="small" style={{ borderRadius: 12, marginBottom: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-            <Space.Compact style={{ minWidth: 320 }}>
-              <Select style={{ width: "45%" }} value={status} options={RUN_STATUS_FILTERS} onChange={setStatus} />
-              <Input allowClear placeholder="DR, rider or tracking" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </Space.Compact>
-            {layoutSwitch}
-          </div>
-        </Card>
+        {filterToolbar}
         <Spin spinning={loading}>
           {!runs.length ? (
             <Card style={{ borderRadius: 12 }}>
@@ -888,7 +911,7 @@ export function DeliveryRunsBoard({ branchId = null, canManage = false, reloadKe
 
   return (
     <>
-    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>{layoutSwitch}</div>
+    {filterToolbar}
     <Row gutter={[16, 16]}>
       {/* Left: Delivery Runs List (compact, viewport-contained with pinned filters & pagination) */}
       <Col xs={24} md={8} lg={7} xl={6}>
@@ -910,14 +933,6 @@ export function DeliveryRunsBoard({ branchId = null, canManage = false, reloadKe
             },
           }}
         >
-          {/* Pinned Search & Status Filter */}
-          <div style={{ marginBottom: 8 }}>
-            <Space.Compact style={{ width: "100%" }}>
-              <Select style={{ width: "45%" }} size="small" value={status} options={RUN_STATUS_FILTERS} onChange={handleStatusChange} />
-              <Input size="small" allowClear placeholder="DR, rider..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </Space.Compact>
-          </div>
-
           {/* Scrollable Runs List */}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}>
             <Spin spinning={loading}>
