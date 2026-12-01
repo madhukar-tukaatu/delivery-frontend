@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: deploy-frontend-live
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -44,14 +48,10 @@ jobs:
 
             echo "Moving to deployment repo..."
             cd /var/www/delivery/delivery-deployment
+            git fetch origin main || true
+            git reset --hard origin/main || true
 
-            echo "Building frontend..."
-            docker compose --env-file .env.production build frontend
-
-            echo "Starting frontend..."
-            docker compose --env-file .env.production up -d frontend
-
-            echo "Checking frontend container..."
-            docker ps --filter "name=delivery-frontend"
+            echo "Running Blue-Green frontend deploy..."
+            bash scripts/bluegreen-frontend.sh
 
             echo "Frontend deploy completed."
