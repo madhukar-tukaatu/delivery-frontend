@@ -12,6 +12,9 @@ import {
   Col,
   Descriptions,
   Empty,
+  Form,
+  Input,
+  InputNumber,
   Modal,
   Row,
   Select,
@@ -31,6 +34,8 @@ import {
   ReloadOutlined,
   UserSwitchOutlined,
   CloseCircleOutlined,
+  EditOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons";
 
 import {
@@ -49,6 +54,9 @@ import {
 } from "@/services/admin/adminPickupService";
 
 import { useShipmentDrawer } from "@/components/admin/shipments/ShipmentDrawerProvider";
+import { usePermissions } from "@/hooks/usePermission";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import { apiFetch } from "@/lib/api";
 
 const {
   Title,
@@ -243,6 +251,11 @@ export default function PickupDetailPage() {
 
   const [assignModalOpen, setAssignModalOpen] =
     useState(false);
+  const { can } = usePermissions();
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editForm] = Form.useForm();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const [selectedRider, setSelectedRider] =
     useState(undefined);
@@ -857,6 +870,30 @@ export default function PickupDetailPage() {
               >
                 Refresh
               </Button>
+              {(can("pickups.edit") || can("pickups.update")) && (
+                <Button
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    editForm.setFieldsValue({
+                      pickup_name: pickup.pickup_name || "",
+                      pickup_phone: pickup.pickup_phone || "",
+                      pickup_address: pickup.pickup_address || "",
+                      pickup_area: pickup.pickup_area || "",
+                      pickup_city: pickup.pickup_city || "",
+                      parcel_quantity: pickup.parcel_quantity || 1,
+                      notes: pickup.notes || "",
+                    });
+                    setEditModalOpen(true);
+                  }}
+                >
+                  Edit
+                </Button>
+              )}
+              {can("pickups.delete") && (
+                <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteModalOpen(true)}>
+                  Delete
+                </Button>
+              )}
             </Space>
           </Col>
         </Row>
@@ -1312,6 +1349,70 @@ export default function PickupDetailPage() {
           />
         )}
       </Card>
+
+      <Modal
+        open={editModalOpen}
+        title={`Edit ${pickup.request_number || `Pickup #${pickup.id}`}`}
+        onCancel={() => setEditModalOpen(false)}
+        confirmLoading={editSaving}
+        okText="Save Changes"
+        onOk={async () => {
+          try {
+            const values = await editForm.validateFields();
+            setEditSaving(true);
+            await apiFetch(`/v1/admin/pickups/${pickup.id}`, {
+              method: "PUT",
+              body: JSON.stringify(values),
+            });
+            message.success("Pickup updated.");
+            setEditModalOpen(false);
+            loadPickup({ silent: true });
+          } catch (err) {
+            if (!err?.errorFields) {
+              message.error(err?.message || "Failed to update pickup.");
+            }
+          } finally {
+            setEditSaving(false);
+          }
+        }}
+      >
+        <Form form={editForm} layout="vertical" style={{ marginTop: 12 }}>
+          <Form.Item name="pickup_name" label="Contact Name">
+            <Input />
+          </Form.Item>
+          <Form.Item name="pickup_phone" label="Contact Phone">
+            <Input />
+          </Form.Item>
+          <Form.Item name="pickup_area" label="Area">
+            <Input />
+          </Form.Item>
+          <Form.Item name="pickup_city" label="City">
+            <Input />
+          </Form.Item>
+          <Form.Item name="pickup_address" label="Address">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="parcel_quantity" label="Parcel Quantity">
+            <InputNumber min={1} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="notes" label="Notes">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <DeleteImpactModal
+        open={deleteModalOpen}
+        title="Delete Pickup Request"
+        entityLabel={pickup.request_number || `Pickup #${pickup.id}`}
+        impactUrl={`/v1/admin/pickups/${pickup.id}/delete-impact`}
+        deleteUrl={`/v1/admin/pickups/${pickup.id}`}
+        onClose={() => setDeleteModalOpen(false)}
+        onDeleted={() => {
+          setDeleteModalOpen(false);
+          router.push("/admin/pickups");
+        }}
+      />
     </Space>
   );
 }

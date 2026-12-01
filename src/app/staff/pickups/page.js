@@ -43,6 +43,7 @@ import {
   staffStartPickup,
   staffArrivePickup,
   staffCollectPickupShipment,
+  staffDetachPickupShipment,
   staffStartTransit,
   staffFailPickup,
   staffGetPickups,
@@ -347,6 +348,40 @@ export default function StaffPickupsPage() {
         error?.response?.data?.message ||
           error?.message ||
           "Could not collect shipment."
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const detachShipment = async (pickup, shipment) => {
+    const pickupId = pickup?.id;
+    const shipmentId = shipment?.shipment_id ?? shipment?.id;
+
+    if (!pickupId || !shipmentId) {
+      message.error("Pickup or Shipment ID is missing.");
+      return;
+    }
+
+    try {
+      setActionLoading(`shipment-${shipmentId}`);
+      await staffDetachPickupShipment(pickupId, shipmentId, {
+        reason: "Parcel missing / not ready at merchant.",
+      });
+
+      message.success(
+        `Shipment ${getTrackingNumber(shipment)} marked missing & detached.`
+      );
+      await load();
+      refreshRuns();
+
+      const fresh = await staffGetPickup(pickupId);
+      if (fresh) setSelectedPickup(fresh);
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Could not detach shipment."
       );
     } finally {
       setActionLoading(null);
@@ -711,15 +746,25 @@ export default function StaffPickupsPage() {
         }
 
         return (
-          <Button
-            type="primary"
-            size="small"
-            icon={<InboxOutlined />}
-            loading={busy}
-            onClick={() => collectShipment(pickup, shipment)}
-          >
-            Collect
-          </Button>
+          <Space size={6}>
+            <Button
+              type="primary"
+              size="small"
+              icon={<InboxOutlined />}
+              loading={busy}
+              onClick={() => collectShipment(pickup, shipment)}
+            >
+              Collect
+            </Button>
+            <Button
+              danger
+              size="small"
+              loading={busy}
+              onClick={() => detachShipment(pickup, shipment)}
+            >
+              Missing
+            </Button>
+          </Space>
         );
       },
     },

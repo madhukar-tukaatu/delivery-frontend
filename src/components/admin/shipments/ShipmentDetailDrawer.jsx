@@ -44,6 +44,8 @@ import {
   ExpandAltOutlined,
   CloseOutlined,
   ArrowRightOutlined,
+  EditOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons";
 
 import ShipmentWorkflowActions from "@/features/workflow/components/ShipmentWorkflowActions";
@@ -51,6 +53,9 @@ import WorkflowStatusTag from "@/features/workflow/components/WorkflowStatusTag"
 import ShipmentTransferHops from "@/components/admin/shipments/ShipmentTransferHops";
 import BranchShareBreakdown from "@/components/admin/shipments/BranchShareBreakdown";
 import EditDeliveryLocationModal from "@/components/admin/shipments/EditDeliveryLocationModal";
+import EditShipmentModal from "@/components/admin/shipments/EditShipmentModal";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import { usePermissions } from "@/hooks/usePermission";
 import {
   cancelShipment,
   initiateShipmentReturn,
@@ -610,6 +615,7 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
 
   const isMobile = viewportWidth < 768;
 
+  const { can } = usePermissions();
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [returnModalOpen, setReturnModalOpen] = useState(false);
@@ -618,6 +624,8 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
   const [merchantReturnRecipient, setMerchantReturnRecipient] = useState("");
   const [merchantReturnRemarks, setMerchantReturnRemarks] = useState("");
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const printLabel = () => {
     const id = shipment?.id ?? shipmentId;
@@ -1902,6 +1910,30 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
             </button>
           </Tooltip>
         ) : null}
+        {(can("shipments.edit") || can("shipments.update")) && shipment ? (
+          <Tooltip title="Edit shipment">
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={() => setEditModalOpen(true)}
+              aria-label="Edit shipment"
+            >
+              <EditOutlined />
+            </button>
+          </Tooltip>
+        ) : null}
+        {can("shipments.delete") && shipment ? (
+          <Tooltip title="Delete shipment (with impact check)">
+            <button
+              type="button"
+              className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+              onClick={() => setDeleteModalOpen(true)}
+              aria-label="Delete shipment"
+            >
+              <DeleteOutlined />
+            </button>
+          </Tooltip>
+        ) : null}
         <Tooltip title="Print label">
           <button
             type="button"
@@ -2737,6 +2769,33 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
         onSuccess={() => {
           setLocationModalOpen(false);
           load();
+        }}
+      />
+
+      {/* Edit Shipment Modal */}
+      <EditShipmentModal
+        open={editModalOpen}
+        shipment={shipment}
+        onClose={() => setEditModalOpen(false)}
+        onSuccess={() => {
+          setEditModalOpen(false);
+          load();
+          onUpdated?.();
+        }}
+      />
+
+      {/* Delete Shipment Impact Modal */}
+      <DeleteImpactModal
+        open={deleteModalOpen}
+        title="Delete Shipment"
+        entityLabel={shipment ? `#${shipment.tracking_number || shipment.id}` : ""}
+        impactUrl={shipment?.id ? `/v1/admin/shipments/${shipment.id}/delete-impact` : null}
+        deleteUrl={shipment?.id ? `/v1/admin/shipments/${shipment.id}` : null}
+        onClose={() => setDeleteModalOpen(false)}
+        onDeleted={() => {
+          setDeleteModalOpen(false);
+          onUpdated?.();
+          onClose?.();
         }}
       />
 

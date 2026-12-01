@@ -31,6 +31,7 @@ import {
   CloseCircleOutlined,
   CopyOutlined,
   DeleteOutlined,
+  EditOutlined,
   EnvironmentOutlined,
   FileTextOutlined,
   InboxOutlined,
@@ -58,7 +59,10 @@ import {
   runErrorText,
   sequencePickupRun,
 } from "@/services/admin/pickupRunService";
-import { rejectPickupShipment } from "@/services/admin/pickupService";
+import {
+  detachPickupShipment,
+  rejectPickupShipment,
+} from "@/services/admin/pickupService";
 import { VEHICLE_OPTIONS, fmtDate, vehicleText } from "@/components/admin/delivery-runs/runMeta";
 import RunRouteMap from "@/components/maps/RunRouteMap";
 
@@ -82,7 +86,12 @@ const ITEM_STATUS_META = {
   removed: { label: "Removed", color: "gray" },
 };
 
+import { usePermissions } from "@/hooks/usePermission";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import { apiFetch } from "@/lib/api";
+
 export default function PickupRunDetail({ runId, branchId = null, onBack = null, onRunUpdated = null, onOpenPickup = null }) {
+  const { can } = usePermissions();
   const [run, setRun] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
@@ -97,6 +106,9 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
   const [addKeys, setAddKeys] = useState([]);
   const [cancelModal, setCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [editRunModal, setEditRunModal] = useState(false);
+  const [editRunForm, setEditRunForm] = useState({ vehicle_type: "", notes: "" });
+  const [deleteRunModal, setDeleteRunModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
   const [closeNotes, setCloseNotes] = useState("");
   const [mapModal, setMapModal] = useState(false);
@@ -208,6 +220,12 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
   const handleReceiveSingle = async (pickupRequestId, shipmentId) => {
     await act(`receive_${shipmentId}`, () =>
       receivePickupRunShipment(run.id, pickupRequestId, shipmentId, {}, branchId)
+    );
+  };
+
+  const handleDetachSingle = async (pickupRequestId, shipmentId) => {
+    await act(`detach_${shipmentId}`, () =>
+      detachPickupShipment(pickupRequestId, shipmentId, "Detached from pickup (not collected)")
     );
   };
 
@@ -530,6 +548,24 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
               Close run
             </Button>
           )}
+
+          {(can("pickup_runs.edit") || can("pickups.edit") || can("pickups.update")) && (
+            <Button
+              icon={<EditOutlined />}
+              onClick={() => {
+                setEditRunForm({ vehicle_type: run.vehicle_type || "", notes: run.notes || "" });
+                setEditRunModal(true);
+              }}
+            >
+              Edit run
+            </Button>
+          )}
+
+          {(can("pickup_runs.delete") || can("pickups.delete")) && (
+            <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteRunModal(true)}>
+              Delete run
+            </Button>
+          )}
         </Space>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, marginTop: 4 }}>
@@ -804,6 +840,19 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
                   if (isRec) {
                     return <Tag color="success"><CheckCircleOutlined /> Received</Tag>;
                   }
+                  const isUncollected = ["awaiting_pickup", "pickup_assigned"].includes(s.status);
+                  if (isUncollected) {
+                    return (
+                      <Button
+                        size="small"
+                        danger
+                        loading={busy === `detach_${s.id}`}
+                        onClick={() => handleDetachSingle(s.pickup_request_id, s.id)}
+                      >
+                        Detach
+                      </Button>
+                    );
+                  }
                   return (
                     <Space size={6}>
                       <Button
@@ -935,6 +984,19 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
                             const isRec = s.status === "received_at_origin" || s.pivot_status === "received";
                             if (isRec) {
                               return <Tag color="success"><CheckCircleOutlined /> Received</Tag>;
+                            }
+                            const isUncollected = ["awaiting_pickup", "pickup_assigned"].includes(s.status);
+                            if (isUncollected) {
+                              return (
+                                <Button
+                                  size="small"
+                                  danger
+                                  loading={busy === `detach_${s.id}`}
+                                  onClick={() => handleDetachSingle(record.pickup_request_id, s.id)}
+                                >
+                                  Detach
+                                </Button>
+                              );
                             }
                             return (
                               <Space size={6}>
@@ -1076,6 +1138,59 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
           onChange={(e) => setCancelReason(e.target.value)}
         />
       </Modal>
+
+      <Modal
+        title={`Edit ${run.run_number}`}
+        open={editRunModal}
+        onCancel={() => setEditRunModal(false)}
+        okText="Save"
+        confirmLoading={busy === "edit-run"}
+        onOk={async () => {
+          const ok = await act("edit-run", () =>
+            apiFetch(`/v1/admin/pickups/runs/${run.id}`, {
+              method: "PUT",
+              body: JSON.stringify(editRunForm),
+            })
+          );
+          if (ok) setEditRunModal(false);
+        }}
+      >
+        <Space direction="vertical" style={{ width: "100%", marginTop: 8 }} size={10}>
+          <div>
+            <Text strong>Vehicle Type</Text>
+            <Select
+              style={{ width: "100%", marginTop: 4 }}
+              value={editRunForm.vehicle_type || undefined}
+              onChange={(v) => setEditRunForm((p) => ({ ...p, vehicle_type: v }))}
+              allowClear
+              options={["bike", "scooter", "cycle", "van", "pickup", "on_foot", "other"].map((v) => ({ value: v, label: v }))}
+            />
+          </div>
+          <div>
+            <Text strong>Notes</Text>
+            <Input.TextArea
+              rows={3}
+              style={{ marginTop: 4 }}
+              value={editRunForm.notes}
+              onChange={(e) => setEditRunForm((p) => ({ ...p, notes: e.target.value }))}
+            />
+          </div>
+        </Space>
+      </Modal>
+
+      <DeleteImpactModal
+        open={deleteRunModal}
+        title="Delete Pickup Run"
+        entityLabel={run.run_number}
+        impactUrl={`/v1/admin/pickups/runs/${run.id}/delete-impact`}
+        deleteUrl={`/v1/admin/pickups/runs/${run.id}`}
+        onClose={() => setDeleteRunModal(false)}
+        onDeleted={() => {
+          setDeleteRunModal(false);
+          onRunUpdated?.();
+          onBack?.();
+        }}
+      />
 
       {/* Close Modal */}
       <Modal

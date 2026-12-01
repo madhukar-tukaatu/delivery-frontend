@@ -3,6 +3,7 @@
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
+  DeleteOutlined,
   FileTextOutlined,
   MailOutlined,
   MoreOutlined,
@@ -33,6 +34,7 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import Link from "next/link";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
@@ -742,13 +744,25 @@ function InvoiceDetailDrawer({ detail, onClose, actions, can = () => true, onCha
   const [verify, setVerify] = useState(null);
   const [reject, setReject] = useState(null);
   const [reverse, setReverse] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <Drawer
       open={Boolean(detail)}
       onClose={onClose}
       width={720}
       title={inv?.invoice_number || "Invoice"}
-      extra={inv ? <StatusTag status={inv.status} /> : null}
+      extra={
+        inv ? (
+          <Space>
+            <StatusTag status={inv.status} />
+            {can("invoices.delete") && (
+              <Button danger size="small" icon={<DeleteOutlined />} onClick={() => setDeleteOpen(true)}>
+                Delete
+              </Button>
+            )}
+          </Space>
+        ) : null
+      }
       destroyOnClose
     >
       {!inv ? (
@@ -761,6 +775,19 @@ function InvoiceDetailDrawer({ detail, onClose, actions, can = () => true, onCha
             </Title>
             {actions(inv)}
           </Space>
+          <DeleteImpactModal
+            open={deleteOpen}
+            title="Delete Invoice"
+            entityLabel={inv.invoice_number}
+            impactUrl={`/v1/admin/invoices/${inv.id}/delete-impact`}
+            deleteUrl={`/v1/admin/invoices/${inv.id}`}
+            onClose={() => setDeleteOpen(false)}
+            onDeleted={() => {
+              setDeleteOpen(false);
+              onClose?.();
+              onChanged?.(null);
+            }}
+          />
           {inv.marketplace_bill_number ? (
             <Alert
               type="info"

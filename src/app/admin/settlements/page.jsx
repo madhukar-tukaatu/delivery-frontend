@@ -6,6 +6,7 @@ import {
   CarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  DeleteOutlined,
   EyeOutlined,
   MoreOutlined,
   ReloadOutlined,
@@ -17,6 +18,7 @@ import {
 } from "@ant-design/icons";
 import { exportToCsv } from "@/utils/csvHelper";
 import DataImportModal from "@/components/admin/ui/DataImportModal";
+import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 import {
   Alert,
   Badge,
@@ -903,6 +905,10 @@ export default function SettlementsPage() {
         onClose={() => setDetail(null)}
         onPay={(s) => setPayTarget(s)}
         onHamro={(s) => startHamroPay(s)}
+        onDeleted={() => {
+          setDetail(null);
+          refreshAll();
+        }}
         can={can}
       />
 
@@ -1085,19 +1091,45 @@ export default function SettlementsPage() {
   );
 }
 
-function SettlementDrawer({ detail, onClose, onPay, onHamro, can }) {
+function SettlementDrawer({ detail, onClose, onPay, onHamro, onDeleted, can }) {
   const s = detail?.data;
   const items = Array.isArray(s?.items) ? s.items : [];
   const open = s && OPEN.includes(String(s.status));
+  const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <Drawer
       open={Boolean(detail)}
       onClose={onClose}
       width={760}
       title={s?.settlement_number || "Settlement"}
-      extra={s ? <StatusTag status={s.status} /> : null}
+      extra={
+        s ? (
+          <Space>
+            <StatusTag status={s.status} />
+            {(can("settlements.delete") || can("merchant_settlements.delete")) && (
+              <Button danger size="small" icon={<DeleteOutlined />} onClick={() => setDeleteOpen(true)}>
+                Delete
+              </Button>
+            )}
+          </Space>
+        ) : null
+      }
       destroyOnClose
     >
+      {s ? (
+        <DeleteImpactModal
+          open={deleteOpen}
+          title="Delete Merchant Settlement"
+          entityLabel={s.settlement_number || `#${s.id}`}
+          impactUrl={`/v1/admin/settlements/${s.id}/delete-impact`}
+          deleteUrl={`/v1/admin/settlements/${s.id}`}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => {
+            setDeleteOpen(false);
+            onDeleted?.();
+          }}
+        />
+      ) : null}
       {!s ? (
         <Skeleton active />
       ) : (

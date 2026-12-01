@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 import {
   Alert,
   Button,
   Col,
+  Collapse,
   Form,
   Input,
   Row,
@@ -14,6 +15,9 @@ import {
   Switch,
   Typography,
 } from "antd";
+import { getPermissions } from "@/services/admin/accessApi";
+import PermissionSelector from "../roles/PermissionSelector";
+import { normalizePermissionGroups } from "../roles/roleUtils";
 
 const { Text } = Typography;
 
@@ -40,8 +44,33 @@ export default function UserForm({
   onCancel,
 }) {
   const [form] = Form.useForm();
+  const [permissionGroups, setPermissionGroups] = useState([]);
+  const [loadingPermissions, setLoadingPermissions] = useState(false);
+  const [directPermissions, setDirectPermissions] = useState([]);
 
   const isEdit = Boolean(user?.id);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoadingPermissions(true);
+    getPermissions()
+      .then((data) => {
+        if (!cancelled) {
+          const normalized = normalizePermissionGroups(data);
+          setPermissionGroups(Array.isArray(normalized) ? normalized : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPermissionGroups([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPermissions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const roleOptions = useMemo(
     () =>
@@ -76,11 +105,17 @@ export default function UserForm({
             : Boolean(user.is_active),
         password: "",
       });
+      setDirectPermissions(
+        Array.isArray(user.permissions)
+          ? user.permissions.map((p) => (typeof p === "string" ? p : p?.name)).filter(Boolean)
+          : []
+      );
 
       return;
     }
 
     form.resetFields();
+    setDirectPermissions([]);
 
     form.setFieldsValue({
       is_active: true,
@@ -106,6 +141,7 @@ export default function UserForm({
           ? null
           : Number(values.merchant_id),
       is_active: Boolean(values.is_active),
+      permissions: directPermissions,
     };
 
     if (values.password) {
@@ -279,6 +315,34 @@ export default function UserForm({
           unCheckedChildren="Disabled"
         />
       </Form.Item>
+
+      <Collapse
+        ghost
+        style={{ marginBottom: 16, border: "1px solid #f0f0f0", borderRadius: 8 }}
+        items={[
+          {
+            key: "direct-permissions",
+            label: (
+              <Text strong>
+                Direct User Permission Overrides ({directPermissions.length} selected)
+              </Text>
+            ),
+            children: (
+              <div>
+                <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
+                  Grant extra permissions directly to this user (e.g. Branch Manager or Staff) in addition to their assigned role.
+                </Text>
+                <PermissionSelector
+                  groups={permissionGroups}
+                  value={directPermissions}
+                  onChange={setDirectPermissions}
+                  loading={loadingPermissions}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
 
       <Space
         style={{

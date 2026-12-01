@@ -39,6 +39,7 @@ import {
   staffStartPickup,
   staffArrivePickup,
   staffCollectPickupShipment,
+  staffDetachPickupShipment,
   staffStartTransit,
   staffCancelPickup,
 } from "@/services/deliveryOperationsApi";
@@ -435,22 +436,41 @@ export default function StaffPickupDetailPage() {
                   const alreadyCollected = collectedStatuses.includes(shipmentStatus);
 
                   return (
-                    <Button
-                      type="primary"
-                      disabled={!canCollect || alreadyCollected}
-                      loading={actionLoading}
-                      onClick={() =>
-                        run(
-                          () =>
-                            staffCollectPickupShipment(pickup.id, shipmentId, {
-                              note: "Collected by pickup staff.",
-                            }),
-                          "Shipment collected."
-                        )
-                      }
-                    >
-                      {alreadyCollected ? "Collected" : "Collect"}
-                    </Button>
+                    <Space size={8}>
+                      <Button
+                        type="primary"
+                        disabled={!canCollect || alreadyCollected}
+                        loading={actionLoading}
+                        onClick={() =>
+                          run(
+                            () =>
+                              staffCollectPickupShipment(pickup.id, shipmentId, {
+                                note: "Collected by pickup staff.",
+                              }),
+                            "Shipment collected."
+                          )
+                        }
+                      >
+                        {alreadyCollected ? "Collected" : "Collect"}
+                      </Button>
+                      {canCollect && !alreadyCollected && shipmentStatus !== "cancelled" && (
+                        <Button
+                          danger
+                          loading={actionLoading}
+                          onClick={() =>
+                            run(
+                              () =>
+                                staffDetachPickupShipment(pickup.id, shipmentId, {
+                                  reason: "Parcel missing / not ready at merchant.",
+                                }),
+                              "Shipment marked missing & detached."
+                            )
+                          }
+                        >
+                          Missing
+                        </Button>
+                      )}
+                    </Space>
                   );
                 },
               },
