@@ -68,6 +68,7 @@ import {
   resendPickupCallback,
   receivePickupShipment,
   rejectPickupShipment,
+  detachPickupShipment,
   reconcilePickup,
 } from "@/services/admin/pickupService";
 
@@ -1009,6 +1010,29 @@ export default function AdminPickupsPage() {
     setRejectTarget(shipment);
     rejectForm.resetFields();
     setRejectOpen(true);
+  };
+
+  const [detachingId, setDetachingId] = useState(null);
+  const handleDetach = async (shipment) => {
+    if (!detail || !shipment?.id) return;
+    setDetachingId(shipment.id);
+    try {
+      await detachPickupShipment(
+        getPickupId(detail),
+        shipment.id,
+        "Detached from pickup (not collected)",
+      );
+      message.success(
+        `${shipment.tracking_number || "Shipment"} detached and returned to awaiting pickup.`,
+      );
+      await afterMutation();
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Failed to detach shipment.",
+      );
+    } finally {
+      setDetachingId(null);
+    }
   };
 
   const submitReject = async () => {
@@ -2094,9 +2118,22 @@ export default function AdminPickupsPage() {
                                 ) : null}
                               </Space>
                             ) : (
-                              <Tag style={{ margin: 0 }}>
-                                {custody?.label ?? "Waiting"}
-                              </Tag>
+                              <Space size={6}>
+                                <Tag style={{ margin: 0 }}>
+                                  {custody?.label ?? "Waiting"}
+                                </Tag>
+                                {!["completed", "failed", "cancelled"].includes(detail?.status) &&
+                                ["awaiting_pickup", "pickup_assigned"].includes(s?.status) ? (
+                                  <Button
+                                    size="small"
+                                    danger
+                                    loading={detachingId === s.id}
+                                    onClick={() => handleDetach(s)}
+                                  >
+                                    Detach
+                                  </Button>
+                                ) : null}
+                              </Space>
                             )
                           ) : null}
                         </Space>
