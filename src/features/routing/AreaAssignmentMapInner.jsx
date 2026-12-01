@@ -227,15 +227,21 @@ export default function AreaAssignmentMapInner({
     return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
   }, [placed]);
 
+  const [listLimit, setListLimit] = useState(60);
+
+  useEffect(() => {
+    setListLimit(60);
+  }, [query, statusFilter, areaFilter, vehicleFilter]);
+
   const groups = useMemo(() => {
     const map = new Map();
-    visible.forEach((stop) => {
+    visible.slice(0, listLimit).forEach((stop) => {
       const area = (stop.area || 'Unknown area').trim() || 'Unknown area';
       if (!map.has(area)) map.set(area, []);
       map.get(area).push(stop);
     });
     return [...map.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  }, [visible]);
+  }, [visible, listLimit]);
 
   const legend = useMemo(() => {
     if (controlled) {
@@ -583,6 +589,13 @@ export default function AreaAssignmentMapInner({
                     />
                   </div>
                 ))
+              )}
+              {visible.length > listLimit && (
+                <div style={{ textAlign: "center", padding: "8px 0" }}>
+                  <Button size="small" onClick={() => setListLimit((n) => n + 60)}>
+                    Show more ({visible.length - listLimit} remaining)
+                  </Button>
+                </div>
               )}
             </div>
           </Space>

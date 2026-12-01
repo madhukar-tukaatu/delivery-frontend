@@ -741,14 +741,22 @@ export default function AdminPickupsPage() {
           merchant_id: merchantFilter || undefined,
         };
         const first = await getPickups(params);
+        if (cancelled) return;
         let list = first.list ?? [];
+        setMapRows(list);
+        setMapLoading(false);
+
         const pageSize = first.pageSize || 100;
-        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 5);
+        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 10);
         for (let page = 2; page <= pages; page += 1) {
+          if (cancelled) return;
           const next = await getPickups({ ...params, page });
-          list = list.concat(next.list ?? []);
+          if (cancelled) return;
+          const nextList = next.list ?? [];
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          setMapRows(list);
         }
-        if (!cancelled) setMapRows(list);
       } catch (error) {
         if (!cancelled) {
           message.error(error?.response?.data?.message || "Could not load pickups for the map.");

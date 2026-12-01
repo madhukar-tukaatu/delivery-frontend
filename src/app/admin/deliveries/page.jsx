@@ -452,17 +452,25 @@ export default function DeliveriesPage() {
       try {
         const params = { ...baseParams, page: 1, per_page: 100 };
         const first = await getDeliveries(params);
-        let list = first.list ?? [];
-        const pageSize = first.pageSize || 100;
-        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 5);
-        for (let page = 2; page <= pages; page += 1) {
-          const next = await getDeliveries({ ...params, page });
-          list = list.concat(next.list ?? []);
-        }
         if (cancelled) return;
-        mapCache.current.set(key, list);
+        let list = first.list ?? [];
         rememberRows(list);
         setMapRows(list);
+        setMapLoading(false);
+
+        const pageSize = first.pageSize || 100;
+        const pages = Math.min(Math.ceil((first.total || list.length) / pageSize), 10);
+        for (let page = 2; page <= pages; page += 1) {
+          if (cancelled) return;
+          const next = await getDeliveries({ ...params, page });
+          if (cancelled) return;
+          const nextList = next.list ?? [];
+          if (!nextList.length) break;
+          list = list.concat(nextList);
+          rememberRows(nextList);
+          setMapRows(list);
+        }
+        mapCache.current.set(key, list);
       } catch (error) {
         if (!cancelled) {
           message.error(error?.response?.data?.message || "Could not load deliveries for the map.");
