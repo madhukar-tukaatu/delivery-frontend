@@ -207,12 +207,12 @@ export default function AdminReturnsPage() {
       <AdminPageHeader
         title="Returns (RTO)"
         subtitle="Manage reverse logistics, return-to-origin shipments, and merchant returns"
-        action={
-          <Space>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
+        actions={
+          <Space size={6}>
+            <Button size="small" icon={<DownloadOutlined />} onClick={handleExport} disabled={!rows.length}>
               Export CSV
             </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => loadData(pagination.current, pagination.pageSize)}>
+            <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => loadData(pagination.current, pagination.pageSize)}>
               Refresh
             </Button>
           </Space>

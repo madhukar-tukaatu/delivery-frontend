@@ -169,12 +169,12 @@ export default function AdminCancellationsPage() {
       <AdminPageHeader
         title="Cancellations"
         subtitle="Review cancelled orders, refused deliveries, and order termination logs"
-        action={
-          <Space>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
+        actions={
+          <Space size={6}>
+            <Button size="small" icon={<DownloadOutlined />} onClick={handleExport} disabled={!rows.length}>
               Export CSV
             </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => loadData(pagination.current, pagination.pageSize)}>
+            <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => loadData(pagination.current, pagination.pageSize)}>
               Refresh
             </Button>
           </Space>
