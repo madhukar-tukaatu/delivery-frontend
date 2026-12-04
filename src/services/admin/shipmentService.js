@@ -18,6 +18,8 @@ export async function getShipments(params = {}) {
       pageSize: payload.per_page ?? 20,
       total: payload.total ?? 0,
       lastPage: payload.last_page ?? 1,
+      statusCounts: payload.status_counts ?? {},
+      countsTotal: payload.counts_total ?? payload.total ?? 0,
     };
   }
 

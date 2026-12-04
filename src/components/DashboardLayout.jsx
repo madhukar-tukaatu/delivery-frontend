@@ -111,7 +111,7 @@ function withMarketplaceMenu(menus) {
   return list;
 }
 
-/** Keep Returns and Cancellations in the sidebar right below Deliveries. */
+/** Keep a single "Returns & Cancellations" item in the sidebar right below Deliveries. */
 function withReturnAndCancellationMenu(menus) {
   if (!Array.isArray(menus)) return menus || [];
   const list = [...menus];
@@ -121,39 +121,31 @@ function withReturnAndCancellationMenu(menus) {
   if (opsIndex === -1) return list;
 
   const ops = list[opsIndex];
-  const children = Array.isArray(ops.children) ? [...ops.children] : [];
+  const rawChildren = Array.isArray(ops.children) ? ops.children : [];
+  const children = rawChildren
+    .filter((c) => c?.path !== "/admin/cancellations")
+    .map((c) =>
+      c?.path === "/admin/returns"
+        ? { ...c, label: "Returns & Cancellations" }
+        : c
+    );
 
   const hasReturns = children.some((c) => c?.path === "/admin/returns");
-  const hasCancellations = children.some((c) => c?.path === "/admin/cancellations");
 
-  if (hasReturns && hasCancellations) return list;
+  if (!hasReturns) {
+    const deliveriesIndex = children.findIndex((c) => c?.path === "/admin/deliveries");
+    const insertIndex = deliveriesIndex >= 0 ? deliveriesIndex + 1 : children.length;
 
-  const deliveriesIndex = children.findIndex((c) => c?.path === "/admin/deliveries");
-  const insertIndex = deliveriesIndex >= 0 ? deliveriesIndex + 1 : children.length;
+    children.splice(insertIndex, 0, {
+      id: "returns",
+      key: "returns.view",
+      label: "Returns & Cancellations",
+      path: "/admin/returns",
+      icon: "returns",
+      permission: "deliveries.view",
+    });
+  }
 
-  const returnsItem = {
-    id: "returns",
-    key: "returns.view",
-    label: "Returns",
-    path: "/admin/returns",
-    icon: "returns",
-    permission: "deliveries.view",
-  };
-
-  const cancellationsItem = {
-    id: "cancellations",
-    key: "cancellations.view",
-    label: "Cancellations",
-    path: "/admin/cancellations",
-    icon: "cancellations",
-    permission: "deliveries.view",
-  };
-
-  const toInsert = [];
-  if (!hasReturns) toInsert.push(returnsItem);
-  if (!hasCancellations) toInsert.push(cancellationsItem);
-
-  children.splice(insertIndex, 0, ...toInsert);
   list[opsIndex] = { ...ops, children };
   return list;
 }
