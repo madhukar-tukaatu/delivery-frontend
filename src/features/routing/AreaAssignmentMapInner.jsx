@@ -238,10 +238,11 @@ export default function AreaAssignmentMapInner({
 
   useEffect(() => {
     if (plottedCount >= placedStops.length) return undefined;
-    const step = placedStops.length <= 30 ? 1 : placedStops.length <= 150 ? 5 : 15;
-    const delay = placedStops.length <= 30 ? 45 : 30;
+    const total = placedStops.length;
+    const step = total <= 25 ? 1 : total <= 100 ? 2 : total <= 250 ? 4 : 8;
+    const delay = total <= 25 ? 90 : total <= 100 ? 70 : total <= 250 ? 60 : 55;
     const timer = setTimeout(() => {
-      setPlottedCount((c) => Math.min(placedStops.length, c + step));
+      setPlottedCount((c) => Math.min(total, c + step));
     }, delay);
     return () => clearTimeout(timer);
   }, [plottedCount, placedStops.length]);

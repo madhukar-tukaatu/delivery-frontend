@@ -604,6 +604,52 @@ export default function CoverageRadiusMapFull({
     });
   }, [existingBranches]);
 
+  const totalPinsToPlot =
+    (showExisting ? validExistingLocations.length : 0) +
+    (showBranches ? validExistingBranches.length : 0);
+  const [plottedCount, setPlottedCount] = useState(1);
+
+  useEffect(() => {
+    setPlottedCount(1);
+  }, [validExistingLocations.length, validExistingBranches.length, showExisting, showBranches]);
+
+  useEffect(() => {
+    if (plottedCount >= totalPinsToPlot) return undefined;
+    const step =
+      totalPinsToPlot <= 25
+        ? 1
+        : totalPinsToPlot <= 100
+          ? 2
+          : totalPinsToPlot <= 250
+            ? 4
+            : 8;
+    const delay =
+      totalPinsToPlot <= 25
+        ? 90
+        : totalPinsToPlot <= 100
+          ? 70
+          : totalPinsToPlot <= 250
+            ? 60
+            : 55;
+    const timer = setTimeout(() => {
+      setPlottedCount((c) => Math.min(totalPinsToPlot, c + step));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [plottedCount, totalPinsToPlot]);
+
+  const visibleLocationsCount = showExisting
+    ? Math.min(plottedCount, validExistingLocations.length)
+    : 0;
+  const visibleBranchesCount = showBranches
+    ? Math.max(
+        0,
+        Math.min(
+          validExistingBranches.length,
+          plottedCount - (showExisting ? validExistingLocations.length : 0),
+        ),
+      )
+    : 0;
+
   const center = useMemo(() => {
     if (isNepalOverview) {
       return NEPAL_CENTER;
@@ -740,8 +786,36 @@ export default function CoverageRadiusMapFull({
           background: "#ffffff",
         }}
       >
-        <MapContainer
-          center={center}
+        <div
+          style={{
+            position: "relative",
+            height: "100%",
+            width: "100%",
+          }}
+        >
+          {plottedCount < totalPinsToPlot && (
+            <div
+              style={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                zIndex: 1000,
+                pointerEvents: "none",
+                background: "#e6f4ff",
+                border: "1px solid #91caff",
+                color: "#0958d9",
+                borderRadius: 6,
+                padding: "2px 8px",
+                fontSize: 12,
+                fontWeight: 600,
+                boxShadow: "0 2px 6px rgba(0,0,0,0.12)",
+              }}
+            >
+              Plotting {Math.min(plottedCount, totalPinsToPlot)} / {totalPinsToPlot} pins…
+            </div>
+          )}
+          <MapContainer
+            center={center}
           zoom={isNepalOverview ? 7 : 13}
           minZoom={isNepalOverview ? 6 : 3}
           maxBounds={
@@ -790,7 +864,9 @@ export default function CoverageRadiusMapFull({
           */}
 
           {showExisting &&
-            validExistingLocations.map((item) => {
+            validExistingLocations
+              .slice(0, visibleLocationsCount)
+              .map((item) => {
               const itemLatitude = toNumber(
                 item.latitude,
               );
@@ -888,7 +964,9 @@ export default function CoverageRadiusMapFull({
           */}
 
           {showBranches &&
-            validExistingBranches.map((branch) => {
+            validExistingBranches
+              .slice(0, visibleBranchesCount)
+              .map((branch) => {
               const officeCoordinates =
                 getBranchOfficeCoordinates(branch);
 
@@ -1019,6 +1097,7 @@ export default function CoverageRadiusMapFull({
               </Fragment>
             )}
         </MapContainer>
+        </div>
       </div>
 
       {/* Legend */}
