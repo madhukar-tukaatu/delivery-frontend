@@ -166,13 +166,15 @@ const PILL_STYLE = {
   display: "inline-block",
   minWidth: 18,
   height: 18,
-  lineHeight: "18px",
+  lineHeight: "16px",
   padding: "0 5px",
   borderRadius: 9,
   fontSize: 11,
-  fontWeight: 600,
+  fontWeight: 700,
   color: "#fff",
   textAlign: "center",
+  border: "1px solid rgba(255, 255, 255, 0.35)",
+  boxShadow: "0 1px 3px rgba(15, 23, 42, 0.28)",
 };
 
 function badgeTotal(list) {

@@ -49,10 +49,19 @@ export default function useMenuBadges(section, pathname, _intervalMs) {
     }, 400);
   }, [load]);
 
-  // Initial load when section changes or on first mount
+  // Initial load & refresh on route change or tab focus
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, pathname]);
+
+  useEffect(() => {
+    if (!enabled || typeof document === "undefined") return undefined;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") debouncedLoad();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [enabled, debouncedLoad]);
 
   // Listen to manual local refresh events triggered by page actions
   useEffect(() => {
@@ -92,6 +101,10 @@ export default function useMenuBadges(section, pathname, _intervalMs) {
           adminChannel.listen(evt, debouncedLoad);
         });
         channels.push("admin.dashboard");
+
+        const merchantAppChannel = echo.private("admin.merchant-applications");
+        merchantAppChannel.listen(".merchant.application.changed", debouncedLoad);
+        channels.push("admin.merchant-applications");
 
         if (user?.branch_id) {
           const branchChannel = echo.private(`branch.${user.branch_id}`);
