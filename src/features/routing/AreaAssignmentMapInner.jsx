@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, Card, Col, Empty, Input, List, Row, Select, Space, Tag, Typography, message } from 'antd';
-import { CarOutlined, EnvironmentOutlined, SendOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Card, Checkbox, Col, Empty, Input, List, Row, Select, Space, Tag, Typography, message } from 'antd';
+import { CarOutlined, CheckSquareOutlined, EnvironmentOutlined, SendOutlined, ShopOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
@@ -247,6 +247,16 @@ export default function AreaAssignmentMapInner({
     return () => clearTimeout(timer);
   }, [plottedCount, placedStops.length]);
 
+  const assignableVisible = useMemo(() => visible.filter(canAssign), [visible]);
+  const allAssignableSelected =
+    assignableVisible.length > 0 && assignableVisible.every((s) => selected.has(s.id));
+
+  const selectAllAssignable = () => {
+    const next = new Set(selected);
+    assignableVisible.forEach((s) => next.add(s.id));
+    onSelectedIdsChange?.([...next]);
+  };
+
   const groups = useMemo(() => {
     const map = new Map();
     visible.slice(0, listLimit).forEach((stop) => {
@@ -406,16 +416,26 @@ export default function AreaAssignmentMapInner({
       <Row gutter={16}>
         <Col xs={24} md={8}>
           <Space direction="vertical" style={{ width: '100%' }} size="small">
-            <Text type="secondary">
+            <Text type="secondary" style={{ fontSize: 12 }}>
               {visible.length === placed.length
-                ? `${placed.length} ${noun}. Only unassigned pins can be selected.`
-                : `${visible.length} of ${placed.length} ${noun} match these filters.`}
+                ? `${placed.length} ${noun} · Click pins, areas, or checkboxes to select unassigned stops.`
+                : `${visible.length} of ${placed.length} ${noun} match filters · Select unassigned stops below.`}
             </Text>
-            <Space wrap>
-              <Button type="primary" onClick={buildRoute} loading={routing} disabled={assignableSelected.length < 2}>
+            <Space wrap size={6}>
+              <Button
+                size="small"
+                icon={<CheckSquareOutlined />}
+                disabled={assignableVisible.length === 0 || allAssignableSelected}
+                onClick={selectAllAssignable}
+              >
+                Select all ready ({assignableVisible.length})
+              </Button>
+              <Button size="small" type="primary" onClick={buildRoute} loading={routing} disabled={assignableSelected.length < 2}>
                 Fastest path
               </Button>
-              <Button onClick={() => { setRoute(null); setRiderId(null); onSelectedIdsChange?.([]); }}>Clear</Button>
+              <Button size="small" disabled={assignableSelected.length === 0 && !route && !riderId} onClick={() => { setRoute(null); setRiderId(null); onSelectedIdsChange?.([]); }}>
+                Clear
+              </Button>
             </Space>
             {assignableSelected.length > 0 && (
               <Card
@@ -424,24 +444,25 @@ export default function AreaAssignmentMapInner({
                   background: '#f0fdf4',
                   borderColor: '#86efac',
                   borderRadius: 8,
-                  marginTop: 6,
+                  marginTop: 4,
                 }}
               >
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text strong style={{ color: '#166534' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <Text strong style={{ color: '#166534', fontSize: 13 }}>
                       {assignableSelected.length} {noun} selected
                     </Text>
-                    <Tag color="green">Ready</Tag>
+                    <Tag color="green" style={{ margin: 0 }}>Ready to dispatch</Tag>
                   </div>
 
                   <Select
                     showSearch
                     allowClear
+                    size="small"
                     optionFilterProp="label"
                     style={{ width: '100%' }}
                     loading={ridersLoading}
-                    placeholder="Assign to rider (optional for run)"
+                    placeholder="Choose rider (optional for Run, required for Individual)"
                     value={riderId}
                     onChange={setRiderId}
                     options={riders.map((rider) => ({
@@ -451,7 +472,7 @@ export default function AreaAssignmentMapInner({
                     notFoundContent={ridersLoading ? 'Loading riders...' : 'No riders for this branch'}
                   />
 
-                  {/* Primary: Create DR / PR button */}
+                  {/* Primary: Create DR / PR Run */}
                   <Button
                     type="primary"
                     block
@@ -469,15 +490,16 @@ export default function AreaAssignmentMapInner({
                     }}
                   >
                     {mode === 'delivery'
-                      ? `Create DR-Run · ${assignableSelected.length} parcel${assignableSelected.length === 1 ? '' : 's'}`
-                      : `Create PR-Run · ${assignableSelected.length} stop${assignableSelected.length === 1 ? '' : 's'}`}
+                      ? `Create DR-Run (${assignableSelected.length} parcel${assignableSelected.length === 1 ? '' : 's'})`
+                      : `Create PR-Run (${assignableSelected.length} stop${assignableSelected.length === 1 ? '' : 's'})`}
                   </Button>
 
-                  {/* Secondary: Direct Assign to Rider */}
+                  {/* Secondary: Assign Individual without creating a Run */}
                   {onAssign && (
                     <Button
                       block
                       size="small"
+                      icon={<UserAddOutlined />}
                       disabled={!riderId || assignableSelected.length === 0}
                       loading={assigning}
                       onClick={async () => {
@@ -492,9 +514,12 @@ export default function AreaAssignmentMapInner({
                         }
                       }}
                     >
-                      Direct Assign to Rider
+                      Assign Individual (No Run)
                     </Button>
                   )}
+                  <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.3, display: 'block' }}>
+                    <strong>Run:</strong> ordered route sheet &amp; reconciliation · <strong>Individual:</strong> direct rider assignment
+                  </Text>
                 </Space>
               </Card>
             )}
@@ -514,9 +539,24 @@ export default function AreaAssignmentMapInner({
               {groups.length === 0 ? (
                 <Empty description={`No open ${noun}`} />
               ) : (
-                groups.map(([area, areaStops]) => (
+                groups.map(([area, areaStops]) => {
+                  const assignableInArea = areaStops.filter(canAssign);
+                  const areaCheckedCount = assignableInArea.filter((s) => selected.has(s.id)).length;
+                  const areaAllChecked = assignableInArea.length > 0 && areaCheckedCount === assignableInArea.length;
+                  const areaIndeterminate = areaCheckedCount > 0 && !areaAllChecked;
+                  return (
                   <div key={area} style={{ marginBottom: 10 }}>
-                    <Space style={{ cursor: areaStops.some(canAssign) ? 'pointer' : 'default' }} onClick={() => toggleArea(areaStops)}>
+                    <Space style={{ cursor: assignableInArea.length ? 'pointer' : 'default' }} onClick={() => toggleArea(areaStops)}>
+                      {assignableInArea.length > 0 && (
+                        <Checkbox
+                          checked={areaAllChecked}
+                          indeterminate={areaIndeterminate}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleArea(areaStops);
+                          }}
+                        />
+                      )}
                       <Text strong>{area}</Text>
                       <Tag>{areaStops.length}</Tag>
                     </Space>
@@ -525,17 +565,18 @@ export default function AreaAssignmentMapInner({
                       dataSource={areaStops}
                       renderItem={(stop) => {
                         const isFailed = stop.status === 'failed';
+                        const assignable = canAssign(stop);
                         return (
                           <List.Item
                             style={{
-                              cursor: canAssign(stop) ? 'pointer' : isFailed ? 'default' : 'not-allowed',
-                              opacity: canAssign(stop) || isFailed ? 1 : 0.55,
-                              background: canAssign(stop) && selected.has(stop.id) ? '#fff7e6' : isFailed ? '#fef2f2' : 'transparent',
+                              cursor: assignable ? 'pointer' : isFailed ? 'default' : 'not-allowed',
+                              opacity: assignable || isFailed ? 1 : 0.55,
+                              background: assignable && selected.has(stop.id) ? '#fff7e6' : isFailed ? '#fef2f2' : 'transparent',
                               borderLeft: isFailed ? '3px solid #ef4444' : 'none',
                               paddingLeft: isFailed ? 8 : undefined,
                               borderRadius: 4,
                             }}
-                            onClick={() => { if (canAssign(stop)) toggle(stop.id); }}
+                            onClick={() => { if (assignable) toggle(stop.id); }}
                             actions={[
                               ...(isFailed && onRetry ? [
                                 <a
@@ -565,6 +606,15 @@ export default function AreaAssignmentMapInner({
                             ]}
                           >
                             <List.Item.Meta
+                              avatar={assignable ? (
+                                <Checkbox
+                                  checked={selected.has(stop.id)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggle(stop.id);
+                                  }}
+                                />
+                              ) : null}
                               title={
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                   <span style={{ fontSize: 13, fontWeight: 600 }}>{stop.title}</span>
@@ -602,7 +652,8 @@ export default function AreaAssignmentMapInner({
                       }}
                     />
                   </div>
-                ))
+                  );
+                })
               )}
               {visible.length > listLimit && (
                 <div style={{ textAlign: "center", padding: "8px 0" }}>
