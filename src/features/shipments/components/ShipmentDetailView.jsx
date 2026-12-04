@@ -173,54 +173,54 @@ export default function ShipmentDetailView({ shipment, onUpdateStatus }) {
         </Row>
       </Card>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={6}>
-          <Card>
+      <Row gutter={[10, 10]}>
+        <Col xs={12} md={6}>
+          <div className="admin-kpi-tile admin-kpi-tile--info">
             <Statistic
               title="Delivery Charge"
               value={Number(shipment.delivery_charge || 0)}
               prefix="NPR"
               precision={2}
             />
-          </Card>
+          </div>
         </Col>
 
-        <Col xs={24} md={6}>
-          <Card>
+        <Col xs={12} md={6}>
+          <div className="admin-kpi-tile admin-kpi-tile--warning">
             <Statistic
               title="POD Amount"
               value={Number(shipment.pod_amount || 0)}
               prefix="NPR"
               precision={2}
             />
-          </Card>
+          </div>
         </Col>
 
-        <Col xs={24} md={6}>
-          <Card>
+        <Col xs={12} md={6}>
+          <div className="admin-kpi-tile admin-kpi-tile--success">
             <Statistic
               title="Total Collectable"
               value={Number(shipment.total_collectable_amount || 0)}
               prefix="NPR"
               precision={2}
             />
-          </Card>
+          </div>
         </Col>
 
-        <Col xs={24} md={6}>
-          <Card>
+        <Col xs={12} md={6}>
+          <div className="admin-kpi-tile">
             <Statistic
               title="Route Distance"
               value={Number(shipment.route_distance_km || 0)}
               suffix="km"
               precision={2}
             />
-          </Card>
+          </div>
         </Col>
       </Row>
 
-      <Card title={<><ShopOutlined /> Merchant & Shipment Details</>}>
-        <Descriptions bordered column={{ xs: 1, md: 2 }}>
+      <Card size="small" title={<><ShopOutlined /> Merchant & Shipment Details</>}>
+        <Descriptions size="small" bordered column={{ xs: 1, md: 2 }}>
           <Descriptions.Item label="Merchant">
             {shipment.merchant?.name || '-'}
           </Descriptions.Item>

@@ -523,15 +523,71 @@
   box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.1) !important;
 }
 
-/* ============ Modals ============ */
+/* ============ Modals & Drawers ============ */
 .admin-layout .ant-modal-content,
 .ant-modal-content {
   border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16) !important;
 }
 
 .ant-modal-header {
+  background: #f8fafc !important;
   border-radius: 12px 12px 0 0 !important;
-  border-bottom: 2px solid #E2E8F0 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 12px 18px !important;
+  margin-bottom: 0 !important;
+}
+
+.ant-modal-title {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.ant-modal-body {
+  padding: 14px 18px !important;
+}
+
+.ant-modal-footer {
+  padding: 10px 18px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  margin-top: 0 !important;
+}
+
+.ant-drawer-header {
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 12px 18px !important;
+}
+
+.ant-drawer-title {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.ant-drawer-body {
+  padding: 14px 18px !important;
+}
+
+/* ============ Descriptions (Detail Views) ============ */
+.admin-layout .ant-descriptions-bordered .ant-descriptions-item-label,
+.ant-modal-body .ant-descriptions-bordered .ant-descriptions-item-label,
+.ant-drawer-body .ant-descriptions-bordered .ant-descriptions-item-label {
+  background: #f8fafc !important;
+  color: #475569 !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+  padding: 6px 10px !important;
+}
+
+.admin-layout .ant-descriptions-bordered .ant-descriptions-item-content,
+.ant-modal-body .ant-descriptions-bordered .ant-descriptions-item-content,
+.ant-drawer-body .ant-descriptions-bordered .ant-descriptions-item-content {
+  color: #0f172a !important;
+  font-size: 12.5px !important;
+  padding: 6px 10px !important;
 }
 
 /* ============ Alerts ============ */
@@ -986,4 +1042,54 @@
 
 .admin-table-compact .ant-table-pagination {
   margin: 10px 0 0 0 !important;
+}
+
+/* ============ Compact KPI Tiles (Modals & Detail Views) ============ */
+.admin-kpi-tile {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  height: 100%;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-kpi-tile:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.admin-kpi-tile .ant-statistic-title {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b !important;
+  margin-bottom: 2px !important;
+}
+
+.admin-kpi-tile .ant-statistic-content {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+}
+
+.admin-kpi-tile--success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.admin-kpi-tile--danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.admin-kpi-tile--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.admin-kpi-tile--info {
+  background: #f0f9ff;
+  border-color: #bae6fd;
 }

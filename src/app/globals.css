@@ -333,3 +333,9 @@ a {
     display: none !important;
   }
 }
+
+/* Keep Leaflet panes & controls (z-index: 400-1000) inside their own stacking context so they never bleed through Ant Design modals/drawers */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

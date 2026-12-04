@@ -438,24 +438,36 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
           </Space>
         }
       >
-        <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
+        <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Total Stops" value={run.expected_count} />
+            <div className="admin-kpi-tile">
+              <Statistic title="Total Stops" value={run.expected_count} />
+            </div>
           </Col>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Picked Up Stops" value={run.picked_up_count} valueStyle={{ color: "#389e0d" }} />
+            <div className="admin-kpi-tile admin-kpi-tile--success">
+              <Statistic title="Picked Up Stops" value={run.picked_up_count} valueStyle={{ color: "#15803d" }} />
+            </div>
           </Col>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Failed Stops" value={run.failed_count} valueStyle={{ color: run.failed_count ? "#cf1322" : undefined }} />
+            <div className={`admin-kpi-tile ${run.failed_count ? "admin-kpi-tile--danger" : ""}`}>
+              <Statistic title="Failed Stops" value={run.failed_count} valueStyle={{ color: run.failed_count ? "#dc2626" : undefined }} />
+            </div>
           </Col>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Total Parcels" value={allShipments.length} prefix={<InboxOutlined />} />
+            <div className="admin-kpi-tile admin-kpi-tile--info">
+              <Statistic title="Total Parcels" value={allShipments.length} prefix={<InboxOutlined />} />
+            </div>
           </Col>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Received at Hub" value={receivedShipments} valueStyle={{ color: "#10b981", fontWeight: 700 }} />
+            <div className="admin-kpi-tile admin-kpi-tile--success">
+              <Statistic title="Received at Hub" value={receivedShipments} valueStyle={{ color: "#15803d", fontWeight: 700 }} />
+            </div>
           </Col>
           <Col xs={12} sm={6} md={4}>
-            <Statistic title="Pending Check-in" value={pendingReceiveCount} valueStyle={{ color: pendingReceiveCount ? "#faad14" : undefined }} />
+            <div className={`admin-kpi-tile ${pendingReceiveCount ? "admin-kpi-tile--warning" : ""}`}>
+              <Statistic title="Pending Check-in" value={pendingReceiveCount} valueStyle={{ color: pendingReceiveCount ? "#d97706" : undefined }} />
+            </div>
           </Col>
         </Row>
 

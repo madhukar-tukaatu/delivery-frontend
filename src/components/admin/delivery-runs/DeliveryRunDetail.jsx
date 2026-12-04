@@ -470,27 +470,41 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
             </Space>
           }
         >
-          <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
+          <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
             <Col xs={12} md={6}>
-              <Statistic title="Parcels" value={run.expected_count} />
+              <div className="admin-kpi-tile">
+                <Statistic title="Parcels" value={run.expected_count} />
+              </div>
             </Col>
             <Col xs={12} md={6}>
-              <Statistic title="Delivered" value={run.delivered_count} valueStyle={{ color: "#389e0d" }} />
+              <div className="admin-kpi-tile admin-kpi-tile--success">
+                <Statistic title="Delivered" value={run.delivered_count} valueStyle={{ color: "#15803d" }} />
+              </div>
             </Col>
             <Col xs={12} md={6}>
-              <Statistic title="Failed" value={run.failed_count} valueStyle={{ color: run.failed_count ? "#cf1322" : undefined }} />
+              <div className={`admin-kpi-tile ${run.failed_count ? "admin-kpi-tile--danger" : ""}`}>
+                <Statistic title="Failed" value={run.failed_count} valueStyle={{ color: run.failed_count ? "#dc2626" : undefined }} />
+              </div>
             </Col>
             <Col xs={12} md={6}>
-              <Statistic title="Pending" value={run.pending_count} />
+              <div className={`admin-kpi-tile ${run.pending_count ? "admin-kpi-tile--warning" : ""}`}>
+                <Statistic title="Pending" value={run.pending_count} valueStyle={{ color: run.pending_count ? "#d97706" : undefined }} />
+              </div>
             </Col>
             <Col xs={12} md={8}>
-              <Statistic title="COD expected" value={rs(run.cod_expected)} valueStyle={{ fontSize: 18 }} />
+              <div className="admin-kpi-tile admin-kpi-tile--info">
+                <Statistic title="COD expected" value={rs(run.cod_expected)} valueStyle={{ fontSize: 16 }} />
+              </div>
             </Col>
             <Col xs={12} md={8}>
-              <Statistic title="Cash collected" value={rs(run.cod_collected)} valueStyle={{ fontSize: 18, color: "#389e0d" }} />
+              <div className="admin-kpi-tile admin-kpi-tile--success">
+                <Statistic title="Cash collected" value={rs(run.cod_collected)} valueStyle={{ fontSize: 16, color: "#15803d" }} />
+              </div>
             </Col>
             <Col xs={12} md={8}>
-              <Statistic title="Online (paid to merchant)" value={rs(run.online_collected)} valueStyle={{ fontSize: 18 }} />
+              <div className="admin-kpi-tile">
+                <Statistic title="Online (paid to merchant)" value={rs(run.online_collected)} valueStyle={{ fontSize: 16 }} />
+              </div>
             </Col>
           </Row>
 

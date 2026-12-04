@@ -12,6 +12,7 @@ import {
   Input,
   Select,
   Skeleton,
+  Space,
   Table,
   Tooltip,
   Typography,
@@ -899,7 +900,7 @@ function ShipmentsPageInner() {
         subtitle="Track every shipment in your scope"
         tags={<RealtimeStatusBadge connected={realtimeConnected} />}
         actions={
-          <span className={styles.headerActions}>
+          <Space wrap size={6}>
             <Link href="/admin/shipments/create">
               <Button
                 size="small"
@@ -944,7 +945,7 @@ function ShipmentsPageInner() {
             >
               Refresh
             </Button>
-          </span>
+          </Space>
         }
       />
 
