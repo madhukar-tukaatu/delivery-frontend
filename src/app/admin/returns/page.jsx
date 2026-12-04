@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Card,
   Input,
-  Select,
   Space,
   Table,
   Tag,
@@ -20,6 +19,7 @@ import {
   ShopOutlined,
   CheckCircleOutlined,
   DownloadOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
 import StatCard, { StatCardGrid } from "@/components/admin/ui/StatCard";
@@ -30,23 +30,26 @@ import { exportToCsv } from "@/utils/csvHelper";
 
 const { Text } = Typography;
 
-const RETURN_STATUSES = [
+const ALL_STATUSES = [
   "return_initiated",
   "returned_to_origin",
   "returned_to_merchant",
+  "cancelled",
 ];
 
 const STATUS_TABS = [
-  { key: "all", label: "All Returns", statuses: RETURN_STATUSES },
-  { key: "initiated", label: "Return Initiated", statuses: ["return_initiated"] },
-  { key: "at_hub", label: "At Branch / Hub", statuses: ["returned_to_origin"] },
-  { key: "completed", label: "Returned to Store", statuses: ["returned_to_merchant"] },
+  { key: "all", label: "All", statuses: ALL_STATUSES, countKey: "total" },
+  { key: "initiated", label: "Return Initiated", statuses: ["return_initiated"], countKey: "initiated" },
+  { key: "at_hub", label: "At Branch / Hub", statuses: ["returned_to_origin"], countKey: "atHub" },
+  { key: "completed", label: "Returned to Store", statuses: ["returned_to_merchant"], countKey: "completed" },
+  { key: "cancelled", label: "Cancelled", statuses: ["cancelled"], countKey: "cancelled" },
 ];
 
 const STATUS_META = {
   return_initiated: { label: "Return Initiated", color: "orange", hex: "#d97706" },
   returned_to_origin: { label: "At Branch Hub", color: "cyan", hex: "#0891b2" },
   returned_to_merchant: { label: "Returned to Store", color: "green", hex: "#16a34a" },
+  cancelled: { label: "Cancelled", color: "red", hex: "#cf1322" },
 };
 
 export default function AdminReturnsPage() {
@@ -57,7 +60,21 @@ export default function AdminReturnsPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 15, total: 0 });
-  const [stats, setStats] = useState({ total: 0, initiated: 0, atHub: 0, completed: 0 });
+  const [stats, setStats] = useState({
+    total: 0,
+    initiated: 0,
+    atHub: 0,
+    completed: 0,
+    cancelled: 0,
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab && STATUS_TABS.some((t) => t.key === tab)) {
+      setStatusTab(tab);
+    }
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -69,12 +86,13 @@ export default function AdminReturnsPage() {
       setLoading(true);
       try {
         const activeTab = STATUS_TABS.find((t) => t.key === statusTab);
-        const statuses = activeTab?.statuses || RETURN_STATUSES;
+        const statuses = activeTab?.statuses || ALL_STATUSES;
         const res = await getShipments({
           status: statuses.join(","),
           search: debouncedSearch || undefined,
           page,
           per_page: pageSize,
+          with_counts: 1,
         });
 
         const list = res.list || [];
@@ -82,18 +100,24 @@ export default function AdminReturnsPage() {
         setPagination({
           current: res.currentPage || page,
           pageSize: res.pageSize || pageSize,
-          total: res.total || list.length,
+          total: res.total ?? list.length,
         });
 
-        // Compute light stats
+        const sc = res.statusCounts || {};
+        const initiated = Number(sc.return_initiated || 0);
+        const atHub = Number(sc.returned_to_origin || 0);
+        const completed = Number(sc.returned_to_merchant || 0);
+        const cancelled = Number(sc.cancelled || 0);
+
         setStats({
-          total: res.total || list.length,
-          initiated: list.filter((r) => r.status === "return_initiated").length,
-          atHub: list.filter((r) => r.status === "returned_to_origin").length,
-          completed: list.filter((r) => r.status === "returned_to_merchant").length,
+          total: initiated + atHub + completed + cancelled,
+          initiated,
+          atHub,
+          completed,
+          cancelled,
         });
       } catch (e) {
-        message.error(e?.response?.data?.message || "Could not load returns.");
+        message.error(e?.response?.data?.message || "Could not load returns & cancellations.");
         setRows([]);
       } finally {
         setLoading(false);
@@ -108,20 +132,20 @@ export default function AdminReturnsPage() {
 
   const handleExport = () => {
     exportToCsv({
-      filename: `returns_${new Date().toISOString().slice(0, 10)}.csv`,
+      filename: `returns_and_cancellations_${new Date().toISOString().slice(0, 10)}.csv`,
       columns: [
         { key: "tracking_number", header: "Tracking" },
         { key: "merchant_name", header: "Merchant" },
         { key: "receiver_name", header: "Customer" },
         { key: "receiver_phone", header: "Phone" },
         { key: "status", header: "Status" },
-        { key: "return_reason", header: "Reason" },
+        { key: "reason", header: "Reason" },
         { key: "created_at", header: "Date" },
       ],
       data: rows.map((r) => ({
         ...r,
         merchant_name: r.merchant?.name || "",
-        return_reason: r.return_reason || r.failure_reason || "",
+        reason: r.return_reason || r.cancel_reason || r.failure_reason || r.remarks || "",
       })),
     });
   };
@@ -130,19 +154,26 @@ export default function AdminReturnsPage() {
     {
       title: "Tracking",
       key: "tracking",
-      render: (_, r) => (
-        <Space direction="vertical" size={2}>
-          <a
-            onClick={() => openShipment(r.id)}
-            style={{ fontWeight: 700, fontFamily: "monospace", color: "#0891b2" }}
-          >
-            {r.tracking_number || `#${r.id}`}
-          </a>
-          <Text type="secondary" style={{ fontSize: 11 }}>
-            ID #{r.id} · {r.created_at?.slice(0, 10)}
-          </Text>
-        </Space>
-      ),
+      render: (_, r) => {
+        const isCancelled = r.status === "cancelled";
+        return (
+          <Space direction="vertical" size={2}>
+            <a
+              onClick={() => openShipment(r.id)}
+              style={{
+                fontWeight: 700,
+                fontFamily: "monospace",
+                color: isCancelled ? "#cf1322" : "#0891b2",
+              }}
+            >
+              {r.tracking_number || `#${r.id}`}
+            </a>
+            <Text type="secondary" style={{ fontSize: 11 }}>
+              ID #{r.id} · {r.created_at?.slice(0, 10)}
+            </Text>
+          </Space>
+        );
+      },
     },
     {
       title: "Store / Merchant",
@@ -171,13 +202,21 @@ export default function AdminReturnsPage() {
       ),
     },
     {
-      title: "Return Reason",
+      title: "Reason",
       key: "reason",
       render: (_, r) => {
-        const reason = r.return_reason || r.failure_reason || r.cancel_reason || "Customer refused / unreachable";
+        const isCancelled = r.status === "cancelled";
+        const reason =
+          r.return_reason ||
+          r.cancel_reason ||
+          r.failure_reason ||
+          r.remarks ||
+          (isCancelled ? "Order cancelled" : "Customer refused / unreachable");
         return (
-          <div style={{ maxWidth: 220 }}>
-            <Text style={{ fontSize: 12, color: "#991b1b" }}>{reason}</Text>
+          <div style={{ maxWidth: 240 }}>
+            <Text style={{ fontSize: 12, color: isCancelled ? "#dc2626" : "#991b1b" }}>
+              {reason}
+            </Text>
           </div>
         );
       },
@@ -205,23 +244,23 @@ export default function AdminReturnsPage() {
   return (
     <div style={{ padding: 16, background: "#f7f8fa", minHeight: "100%" }}>
       <AdminPageHeader
-        title="Returns (RTO)"
-        subtitle="Manage reverse logistics, return-to-origin shipments, and merchant returns"
-        action={
-          <Space>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
+        title="Returns & Cancellations"
+        subtitle="Manage reverse logistics (RTO), merchant returns, and cancelled shipments"
+        actions={
+          <Space size={6}>
+            <Button size="small" icon={<DownloadOutlined />} onClick={handleExport} disabled={!rows.length}>
               Export CSV
             </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => loadData(pagination.current, pagination.pageSize)}>
+            <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => loadData(pagination.current, pagination.pageSize)}>
               Refresh
             </Button>
           </Space>
         }
       />
 
-      <StatCardGrid columns={4} style={{ marginBottom: 16 }}>
+      <StatCardGrid columns={5} style={{ marginBottom: 16 }}>
         <StatCard
-          label="Total Returns"
+          label="Total"
           value={stats.total}
           icon={<RollbackOutlined style={{ color: "#d97706" }} />}
           accentColor="#d97706"
@@ -244,6 +283,12 @@ export default function AdminReturnsPage() {
           icon={<CheckCircleOutlined style={{ color: "#16a34a" }} />}
           accentColor="#16a34a"
         />
+        <StatCard
+          label="Cancelled"
+          value={stats.cancelled}
+          icon={<StopOutlined style={{ color: "#cf1322" }} />}
+          accentColor="#cf1322"
+        />
       </StatCardGrid>
 
       <Card className="admin-card" style={{ marginBottom: 12 }}>
@@ -261,6 +306,7 @@ export default function AdminReturnsPage() {
           <Space wrap size={6}>
             {STATUS_TABS.map((tab) => {
               const active = statusTab === tab.key;
+              const count = stats[tab.countKey] ?? 0;
               return (
                 <button
                   key={tab.key}
@@ -276,11 +322,23 @@ export default function AdminReturnsPage() {
                     fontSize: 12,
                     fontWeight: 600,
                     color: active ? "#fff" : "#4b5563",
-                    background: active ? "#0891b2" : "#f5f6f8",
-                    border: `1px solid ${active ? "#0891b2" : "#eef0f2"}`,
+                    background: active ? (tab.key === "cancelled" ? "#cf1322" : "#0891b2") : "#f5f6f8",
+                    border: `1px solid ${active ? (tab.key === "cancelled" ? "#cf1322" : "#0891b2") : "#eef0f2"}`,
                   }}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "0 6px",
+                      borderRadius: 999,
+                      background: active ? "rgba(255,255,255,0.2)" : "#e5e7eb",
+                      color: active ? "#fff" : "#374151",
+                    }}
+                  >
+                    {count}
+                  </span>
                 </button>
               );
             })}

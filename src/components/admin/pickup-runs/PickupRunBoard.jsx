@@ -57,7 +57,7 @@ const STATUS_TAGS = {
   cancelled: { label: "Cancelled", color: "red" },
 };
 
-export default function PickupRunBoard({ branchId = null, onOpenPickup = null }) {
+export default function PickupRunBoard({ branchId = null, refreshTick = 0, onOpenPickup = null }) {
   const [runs, setRuns] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -131,7 +131,7 @@ export default function PickupRunBoard({ branchId = null, onOpenPickup = null })
   useEffect(() => {
     loadStats();
     loadRuns();
-  }, [loadStats, loadRuns]);
+  }, [loadStats, loadRuns, refreshTick]);
 
   useEffect(() => {
     if (runs.length > 0 && (!activeRunId || !runs.some((r) => r.id === activeRunId))) {

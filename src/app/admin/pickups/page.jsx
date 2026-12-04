@@ -79,6 +79,7 @@ import { formatMerchantLabel } from "@/lib/merchantLabel";
 import { getMerchants } from "@/services/merchant/merchantService";
 import { usePermissions } from "@/hooks/usePermission";
 import { useAdminRealtime, RealtimeStatusBadge } from "@/hooks/useAdminRealtime";
+import { refreshMenuBadges } from "@/hooks/useMenuBadges";
 
 const { Title, Text } = Typography;
 
@@ -527,6 +528,7 @@ export default function AdminPickupsPage() {
   const [mapOpen, setMapOpen] = useState(true);
   const [mapRows, setMapRows] = useState([]);
   const [mapLoading, setMapLoading] = useState(false);
+  const [runsRefreshTick, setRunsRefreshTick] = useState(0);
   const [mapSelected, setMapSelected] = useState([]);
   const [mapRiders, setMapRiders] = useState([]);
   const [mapRidersLoading, setMapRidersLoading] = useState(false);
@@ -1312,10 +1314,11 @@ export default function AdminPickupsPage() {
   ].filter((t) => t.value);
 
   const handleExportPickups = () => {
+    const exportRows = viewMode === "map" && mapRows.length ? mapRows : rows;
     exportToCsv({
       filename: `pickups_${dayjs().format("YYYY-MM-DD")}.csv`,
       columns: PICKUP_EXPORT_COLUMNS,
-      data: rows,
+      data: exportRows,
     });
   };
 
@@ -1372,7 +1375,7 @@ export default function AdminPickupsPage() {
               size="small"
               icon={<DownloadOutlined />}
               onClick={handleExportPickups}
-              disabled={!rows.length}
+              disabled={!(viewMode === "map" ? mapRows.length || rows.length : rows.length)}
             >
               Export CSV
             </Button>
@@ -1387,9 +1390,13 @@ export default function AdminPickupsPage() {
             <Button
               size="small"
               icon={<ReloadOutlined />}
+              loading={loading || mapLoading}
               onClick={() => {
                 load(pagination.current, pagination.pageSize);
                 loadSummary();
+                setMapTick((t) => t + 1);
+                setRunsRefreshTick((t) => t + 1);
+                refreshMenuBadges();
               }}
             >
               Refresh
@@ -1399,7 +1406,7 @@ export default function AdminPickupsPage() {
       />
 
       {viewMode === "runs" ? (
-        <PickupRunBoard branchId={branchId || null} onOpenPickup={openDetail} />
+        <PickupRunBoard branchId={branchId || null} refreshTick={runsRefreshTick} onOpenPickup={openDetail} />
       ) : viewMode === "map" ? (
         <AreaAssignmentMap
           mode="pickup"

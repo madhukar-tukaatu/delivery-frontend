@@ -1129,7 +1129,7 @@ export default function DeliveriesPage() {
             >
               Import CSV
             </Button>
-            <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>
+            <Button size="small" icon={<ReloadOutlined />} loading={loading || mapLoading} onClick={refresh}>
               Refresh
             </Button>
           </Space>
