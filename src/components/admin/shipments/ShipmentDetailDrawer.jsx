@@ -1673,6 +1673,29 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
         .sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0))
     : [];
 
+  const latestStatusEvent = useMemo(() => {
+    const list = Array.isArray(events) ? events : [];
+    const matched = list.filter((ev) => String(ev?.status || "").toLowerCase() === status);
+    return matched.length ? matched[matched.length - 1] : null;
+  }, [events, status]);
+
+  const currentBranchLabel =
+    view?.currentBranch?.name ||
+    shipment?.current_branch?.name ||
+    view?.originBranch?.name ||
+    shipment?.origin_branch?.name ||
+    null;
+
+  const originBranchLabel =
+    view?.originBranch?.name || shipment?.origin_branch?.name || "Origin hub";
+
+  const eventActorLabel =
+    latestStatusEvent?.created_by_user?.name ||
+    latestStatusEvent?.actor?.name ||
+    latestStatusEvent?.user?.name ||
+    shipment?.cancelled_by_user?.name ||
+    null;
+
   const statusAlerts = view && (
     <>
       {status === "cancelled" && (
@@ -1681,15 +1704,55 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
           showIcon
           message="Shipment cancelled"
           description={
-            <Space direction="vertical" size={2}>
+            <Space direction="vertical" size={4} style={{ width: "100%" }}>
               <Text>
-                {shipment.cancellation_reason ||
+                <strong>Reason:</strong>{" "}
+                {shipment.cancel_reason ||
+                  shipment.cancellation_reason ||
+                  latestStatusEvent?.description ||
+                  shipment.remarks ||
                   "This shipment has been cancelled."}
               </Text>
-              {shipment.cancelled_at && (
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Cancelled at: {formatKathmandu(shipment.cancelled_at)}
-                </Text>
+              <Space wrap size={12} style={{ fontSize: 12 }}>
+                {currentBranchLabel && (
+                  <Text type="secondary">
+                    <strong>Location:</strong> {currentBranchLabel}
+                  </Text>
+                )}
+                {eventActorLabel && (
+                  <Text type="secondary">
+                    <strong>Cancelled by:</strong> {eventActorLabel}
+                  </Text>
+                )}
+                {(shipment.cancelled_at || latestStatusEvent?.created_at) && (
+                  <Text type="secondary">
+                    <strong>At:</strong>{" "}
+                    {formatKathmandu(shipment.cancelled_at || latestStatusEvent?.created_at)}
+                  </Text>
+                )}
+              </Space>
+              {shipment.current_branch_id && (
+                <div style={{ marginTop: 4 }}>
+                  <Button
+                    size="small"
+                    icon={<RollbackOutlined />}
+                    loading={actionLoading}
+                    onClick={() =>
+                      runAction(
+                        () =>
+                          initiateShipmentReturn(shipment.id, {
+                            reason:
+                              shipment.cancel_reason ||
+                              shipment.cancellation_reason ||
+                              "Cancelled — return to store",
+                          }),
+                        "Return to store initiated.",
+                      )
+                    }
+                  >
+                    Initiate Return to Store
+                  </Button>
+                </div>
               )}
             </Space>
           }
@@ -1704,15 +1767,32 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
           description={
             <Space direction="vertical" size={6} style={{ width: "100%" }}>
               <Text>
-                {shipment.return_reason
-                  ? `Return reason: ${shipment.return_reason}`
-                  : "This shipment is being returned to the origin hub."}
+                <strong>Reason:</strong>{" "}
+                {shipment.return_reason ||
+                  latestStatusEvent?.description ||
+                  "This shipment is being returned to the origin hub."}
               </Text>
-              {shipment.return_initiated_at && (
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Initiated at: {formatKathmandu(shipment.return_initiated_at)}
-                </Text>
-              )}
+              <Space wrap size={12} style={{ fontSize: 12 }}>
+                {currentBranchLabel && (
+                  <Text type="secondary">
+                    <strong>Current location:</strong> {currentBranchLabel}
+                  </Text>
+                )}
+                {eventActorLabel && (
+                  <Text type="secondary">
+                    <strong>Initiated by:</strong> {eventActorLabel}
+                  </Text>
+                )}
+                {(shipment.return_initiated_at || latestStatusEvent?.created_at) && (
+                  <Text type="secondary">
+                    <strong>Initiated at:</strong>{" "}
+                    {formatKathmandu(shipment.return_initiated_at || latestStatusEvent?.created_at)}
+                  </Text>
+                )}
+              </Space>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                <strong>Next step:</strong> Dispatch on reverse TR to {originBranchLabel}, then mark received at origin.
+              </Text>
               <div>
                 <Button
                   type="primary"
@@ -1742,14 +1822,21 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
           description={
             <Space direction="vertical" size={6} style={{ width: "100%" }}>
               <Text>
-                The parcel has arrived back at the origin hub and is ready for
-                merchant handover.
+                Parcel is at <strong>{originBranchLabel}</strong> and ready for store handover (via Return Run, Next Pickup, or Walk-in).
               </Text>
-              {shipment.returned_to_origin_at && (
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Received at: {formatKathmandu(shipment.returned_to_origin_at)}
-                </Text>
-              )}
+              <Space wrap size={12} style={{ fontSize: 12 }}>
+                {eventActorLabel && (
+                  <Text type="secondary">
+                    <strong>Received by:</strong> {eventActorLabel}
+                  </Text>
+                )}
+                {(shipment.returned_to_origin_at || latestStatusEvent?.created_at) && (
+                  <Text type="secondary">
+                    <strong>Received at:</strong>{" "}
+                    {formatKathmandu(shipment.returned_to_origin_at || latestStatusEvent?.created_at)}
+                  </Text>
+                )}
+              </Space>
               <div>
                 <Button
                   type="primary"
@@ -1780,10 +1867,10 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
                   : ""}
                 .
               </Text>
-              {shipment.returned_to_merchant_at && (
+              {(shipment.returned_to_merchant_at || latestStatusEvent?.created_at) && (
                 <Text type="secondary" style={{ fontSize: 12 }}>
                   Returned at:{" "}
-                  {formatKathmandu(shipment.returned_to_merchant_at)}
+                  {formatKathmandu(shipment.returned_to_merchant_at || latestStatusEvent?.created_at)}
                 </Text>
               )}
             </Space>
