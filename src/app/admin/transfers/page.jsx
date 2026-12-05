@@ -3973,7 +3973,12 @@ export default function TransfersPage() {
         icon={<SwapOutlined />}
         tags={<RealtimeStatusBadge connected={realtimeConnected} />}
         actions={
-          <Space size={6}>
+          <Space wrap size={6}>
+            <Link href="/admin/transfers/dashboard">
+              <Button size="small" icon={<BarChartOutlined />}>
+                Reports &amp; Flow
+              </Button>
+            </Link>
             <Link href="/admin/transport">
               <Button size="small" icon={<CarOutlined />}>
                 Fleet &amp; Fares
@@ -4008,8 +4013,23 @@ export default function TransfersPage() {
         </Space>
       </Card>
 
-      {/* HQ summary strip: counts for the selected scope */}
-      {isHq ? (
+      {/* Summary strip: counts for the selected scope (visible to HQ, Branch Managers & Transport Managers) */}
+      <Row gutter={[8, 8]} style={{ marginBottom: 10 }}>
+        {[
+          { key: "outbound", title: "Outbound (Ready)", value: stats.outbound ?? 0, tone: "admin-kpi-tile--warning" },
+          { key: "open_trs", title: "Open TRs (Loading)", value: stats.open_trs ?? 0, tone: "admin-kpi-tile--info" },
+          { key: "in_transit", title: "In Transit", value: stats.in_transit ?? 0, tone: "admin-kpi-tile--info" },
+          { key: "inbound", title: "Incoming to Receive", value: stats.inbound ?? 0, tone: "admin-kpi-tile--warning" },
+          { key: "received", title: "Received / Completed", value: stats.received ?? 0, tone: "admin-kpi-tile--success" },
+        ].map((kpi) => (
+          <Col xs={12} sm={8} md={4} lg={4} key={kpi.key} style={{ flex: "1 1 0" }}>
+            <div className={`admin-kpi-tile ${kpi.tone}`}>
+              <Statistic title={kpi.title} value={kpi.value} />
+            </div>
+          </Col>
+        ))}
+      </Row>
+      {false && isHq ? (
         <Card size="small" style={{ marginBottom: 8, borderRadius: 10 }} styles={{ body: { padding: "8px 12px" } }}>
           <Row gutter={[16, 8]} align="middle">
             <Col xs={24} md={5}>
