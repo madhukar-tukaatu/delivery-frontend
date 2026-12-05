@@ -711,7 +711,7 @@ export default function AreaAssignmentMapInner({
                   clusters.get(k).push(stop);
                 });
                 return [...clusters.entries()].map(([clusterKey, group]) => {
-                  if (group.length > 1) {
+                  if (mode === "pickup" && group.length > 1) {
                     const first = group[0];
                     const assignableInCluster = group.filter(canAssign);
                     const selectedInCluster = assignableInCluster.filter((s) => selected.has(s.id)).length;
