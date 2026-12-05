@@ -180,20 +180,6 @@ export default function BranchCoordinatePicker({
           ]}
         />
       </Space>
-          style={{ width: 180 }}
-          placeholder="Longitude"
-          value={longitude ?? ""}
-          onChange={(event) =>
-            handleManualChange("longitude", event.target.value)
-          }
-        />
-
-        <Button onClick={useCurrentLocation}>Use Current Location</Button>
-
-        <Text type="secondary">
-          Click on the map to set branch coordinates.
-        </Text>
-      </Space>
 
       <div
         style={{
