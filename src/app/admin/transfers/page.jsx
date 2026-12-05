@@ -33,6 +33,7 @@ import {
 } from "antd";
 import {
   ReloadOutlined,
+  BarChartOutlined,
   SearchOutlined,
   SwapOutlined,
   SendOutlined,
