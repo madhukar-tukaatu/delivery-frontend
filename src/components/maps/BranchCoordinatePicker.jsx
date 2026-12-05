@@ -10,7 +10,22 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import L from "leaflet";
-import { Button, Input, Space, Typography } from "antd";
+import { Button, Input, Segmented, Space, Typography } from "antd";
+
+const TILE_LAYERS = {
+  voyager: {
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    attribution: "&copy; OpenStreetMap &copy; CARTO",
+  },
+  osm: {
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap",
+  },
+  sat: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "&copy; Esri",
+  },
+};
 
 const { Text } = Typography;
 
@@ -69,6 +84,7 @@ export default function BranchCoordinatePicker({
   height = 360,
 }) {
   const [mounted, setMounted] = useState(false);
+  const [tileMode, setTileMode] = useState("voyager");
 
   const lat = toNumber(latitude);
   const lng = toNumber(longitude);
@@ -125,19 +141,45 @@ export default function BranchCoordinatePicker({
     );
   }
 
-  return (
-    <Space direction="vertical" size={12} style={{ width: "100%" }}>
-      <Space wrap style={{ width: "100%" }}>
-        <Input
-          style={{ width: 180 }}
-          placeholder="Latitude"
-          value={latitude ?? ""}
-          onChange={(event) =>
-            handleManualChange("latitude", event.target.value)
-          }
-        />
+  const activeTile = TILE_LAYERS[tileMode] || TILE_LAYERS.voyager;
 
-        <Input
+  return (
+    <Space direction="vertical" size={8} style={{ width: "100%" }}>
+      <Space wrap style={{ width: "100%", justifyContent: "space-between" }}>
+        <Space wrap size={6}>
+          <Input
+            size="small"
+            style={{ width: 140 }}
+            placeholder="Latitude"
+            value={latitude ?? ""}
+            onChange={(event) =>
+              handleManualChange("latitude", event.target.value)
+            }
+          />
+          <Input
+            size="small"
+            style={{ width: 140 }}
+            placeholder="Longitude"
+            value={longitude ?? ""}
+            onChange={(event) =>
+              handleManualChange("longitude", event.target.value)
+            }
+          />
+          <Button size="small" onClick={useCurrentLocation}>
+            My Location
+          </Button>
+        </Space>
+        <Segmented
+          size="small"
+          value={tileMode}
+          onChange={setTileMode}
+          options={[
+            { label: "Street (EN)", value: "voyager" },
+            { label: "OSM", value: "osm" },
+            { label: "Satellite", value: "sat" },
+          ]}
+        />
+      </Space>
           style={{ width: 180 }}
           placeholder="Longitude"
           value={longitude ?? ""}
@@ -172,8 +214,8 @@ export default function BranchCoordinatePicker({
           }}
         >
           <TileLayer
-            attribution="&copy; OpenStreetMap contributors"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution={activeTile.attribution}
+            url={activeTile.url}
           />
 
           <MapCenterUpdater latitude={latitude} longitude={longitude} />
