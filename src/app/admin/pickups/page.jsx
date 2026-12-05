@@ -395,15 +395,44 @@ function getShipments(p) {
     .map((item) => {
       if (!item) return null;
       const s = item.shipment ?? item;
+      const w = Number(s.chargeable_weight ?? s.actual_weight ?? s.weight ?? item.weight ?? 0);
       return {
         id: s.id ?? item.id ?? null,
         tracking_number: s.tracking_number ?? item.tracking_number ?? null,
         merchant_order_id:
           s.merchant_order_id ?? item.merchant_order_id ?? null,
         status: s.status ?? item.status ?? "unknown",
+        parcel_type: s.parcel_type ?? item.parcel_type ?? null,
+        service_type: s.service_type ?? item.service_type ?? null,
+        weight: Number.isFinite(w) && w > 0 ? w : 0,
+        cod_amount: Number(s.cod_amount ?? 0),
       };
     })
     .filter((s) => s && (s.id || s.tracking_number));
+}
+
+function summarizePickupParcels(shipments = []) {
+  const totalKg = shipments.reduce((sum, s) => sum + (Number(s.weight) || 0), 0);
+  const types = [...new Set(shipments.map((s) => String(s.parcel_type || "").trim()).filter(Boolean))];
+  const needsVan =
+    totalKg > 25 ||
+    shipments.length > 10 ||
+    types.some((t) => ["heavy", "bulky", "appliance", "furniture"].includes(t.toLowerCase()));
+  return {
+    totalKg: Math.round(totalKg * 10) / 10,
+    types,
+    recommendedVehicle: needsVan ? "van" : "bike",
+  };
+}
+
+function parcelTypeColor(type) {
+  const t = String(type || "").toLowerCase();
+  if (t.includes("fragile") || t.includes("glass")) return "red";
+  if (t.includes("heavy") || t.includes("bulk")) return "purple";
+  if (t.includes("doc")) return "blue";
+  if (t.includes("elec")) return "geekblue";
+  if (t.includes("food") || t.includes("perish")) return "orange";
+  return "cyan";
 }
 
 function fmtDate(value) {
@@ -1534,11 +1563,20 @@ export default function AdminPickupsPage() {
             const riderName = pickup.assigned_staff?.name || pickup.assignedStaff?.name || "";
             const isAssigned = !!(pickup.assigned_to || riderName || stLower === "assigned");
             const canAssign = !isAssigned && (stLower === "requested" || stLower === "pending");
+            const pShipments = getShipments(pickup);
+            const pSummary = summarizePickupParcels(pShipments);
+            const parcelMeta = [
+              `${pickup.parcel_quantity ?? pShipments.length ?? 0} packets`,
+              pSummary.totalKg > 0 ? `${pSummary.totalKg} kg` : null,
+              pSummary.types.length ? pSummary.types.join(", ") : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
 
             return {
               id: getPickupId(pickup),
               title: getRequestNumber(pickup),
-              subtitle: `${getMerchantName(pickup)} · ${pickup.parcel_quantity ?? 0} packets`,
+              subtitle: `${getMerchantName(pickup)} · ${parcelMeta}`,
               area,
               address,
               lat,
@@ -1548,6 +1586,7 @@ export default function AdminPickupsPage() {
               color: (STATUS_META[stLower] || {}).hex || "#6B7280",
               riderName,
               riderRole: pickup.assigned_staff?.role || pickup.assignedStaff?.role || "",
+              vehicleType: pSummary.recommendedVehicle,
               canAssign,
             };
           })}
@@ -2149,18 +2188,33 @@ export default function AdminPickupsPage() {
               icon={<InboxOutlined />}
               title="Shipments"
               extra={
-                <Space size={6}>
-                  {inValidation ? (
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {resolvedCount}/{detailShipments.length} resolved
-                    </Text>
-                  ) : null}
-                  <Badge
-                    count={detailShipments.length}
-                    showZero
-                    style={{ background: BRAND }}
-                  />
-                </Space>
+                (() => {
+                  const sSum = summarizePickupParcels(detailShipments);
+                  return (
+                    <Space size={6} wrap>
+                      {sSum.totalKg > 0 && (
+                        <Tag color="blue" style={{ margin: 0 }}>
+                          {sSum.totalKg} kg total
+                        </Tag>
+                      )}
+                      {detailShipments.length > 0 && (
+                        <Tag color={sSum.recommendedVehicle === "van" ? "purple" : "cyan"} style={{ margin: 0 }}>
+                          {sSum.recommendedVehicle === "van" ? "Van / Pickup recommended" : "Bike suitable"}
+                        </Tag>
+                      )}
+                      {inValidation ? (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {resolvedCount}/{detailShipments.length} resolved
+                        </Text>
+                      ) : null}
+                      <Badge
+                        count={detailShipments.length}
+                        showZero
+                        style={{ background: BRAND }}
+                      />
+                    </Space>
+                  );
+                })()
               }
             >
               {detailShipments.length ? (
@@ -2210,6 +2264,23 @@ export default function AdminPickupsPage() {
                           <Text type="secondary" style={{ fontSize: 12 }}>
                             Order: {s.merchant_order_id ?? "N/A"}
                           </Text>
+                          <Space size={4} wrap style={{ marginTop: 2 }}>
+                            {s.parcel_type && (
+                              <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+                                {String(s.parcel_type).replace(/_/g, " ")}
+                              </Tag>
+                            )}
+                            {s.weight > 0 && (
+                              <Tag style={{ margin: 0, fontSize: 11 }}>
+                                {s.weight} kg
+                              </Tag>
+                            )}
+                            {s.service_type && (
+                              <Tag color="default" style={{ margin: 0, fontSize: 11 }}>
+                                {String(s.service_type).replace(/_/g, " ")}
+                              </Tag>
+                            )}
+                          </Space>
                           {sortMode ? (
                             <Tag
                               color={

@@ -8,6 +8,7 @@ import {
   Modal,
   Popconfirm,
   Radio,
+  Segmented,
   Space,
   Table,
   Tag,
@@ -15,6 +16,7 @@ import {
   message,
 } from "antd";
 import {
+  CarOutlined,
   ReloadOutlined,
   SearchOutlined,
   RollbackOutlined,
@@ -24,11 +26,14 @@ import {
   DownloadOutlined,
   StopOutlined,
   SendOutlined,
+  UnorderedListOutlined,
 } from "@ant-design/icons";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
 import StatCard, { StatCardGrid } from "@/components/admin/ui/StatCard";
+import ReturnRunBoard from "@/components/admin/return-runs/ReturnRunBoard";
 import { useShipmentDrawer } from "@/components/admin/shipments/ShipmentDrawerProvider";
 import { getShipments } from "@/services/admin/shipmentService";
+import { createReturnRun } from "@/services/admin/returnRunService";
 import {
   initiateShipmentReturn,
   markShipmentReturnedToOrigin,
@@ -67,6 +72,10 @@ export default function AdminReturnsPage() {
   const [statusTab, setStatusTab] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [viewMode, setViewMode] = useState("list"); // list | runs
+  const [runsRefreshTick, setRunsRefreshTick] = useState(0);
+  const [selectedReturnIds, setSelectedReturnIds] = useState([]);
+  const [creatingBulkRun, setCreatingBulkRun] = useState(false);
   const [actionBusyId, setActionBusyId] = useState(null);
   const [handoverModal, setHandoverModal] = useState({
     open: false,
@@ -386,9 +395,44 @@ export default function AdminReturnsPage() {
     <div style={{ padding: 16, background: "#f7f8fa", minHeight: "100%" }}>
       <AdminPageHeader
         title="Returns & Cancellations"
-        subtitle="Manage reverse logistics (RTO), merchant returns, and cancelled shipments"
+        subtitle="Manage reverse logistics (RTO), Return Runs (RR), merchant returns, and cancelled shipments"
         actions={
-          <Space size={6}>
+          <Space wrap size={6}>
+            <Segmented
+              size="small"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { label: <Space size={4}><UnorderedListOutlined /><span>Returns & Cancellations</span></Space>, value: "list" },
+                { label: <Space size={4}><CarOutlined /><span>Return Runs (RR)</span></Space>, value: "runs" },
+              ]}
+            />
+            {selectedReturnIds.length > 0 && viewMode === "list" && (
+              <Button
+                size="small"
+                type="primary"
+                style={{ background: "#0891b2", borderColor: "#0891b2" }}
+                icon={<CarOutlined />}
+                loading={creatingBulkRun}
+                onClick={async () => {
+                  setCreatingBulkRun(true);
+                  try {
+                    const run = await createReturnRun({ shipment_ids: selectedReturnIds });
+                    message.success(`Return Run ${run?.run_number || ""} created with ${selectedReturnIds.length} parcel(s).`);
+                    setSelectedReturnIds([]);
+                    setViewMode("runs");
+                    setRunsRefreshTick((t) => t + 1);
+                    refreshMenuBadges();
+                  } catch (e) {
+                    message.error(e?.response?.data?.message || "Could not create Return Run.");
+                  } finally {
+                    setCreatingBulkRun(false);
+                  }
+                }}
+              >
+                Create Return Run ({selectedReturnIds.length})
+              </Button>
+            )}
             <Button size="small" icon={<DownloadOutlined />} onClick={handleExport} disabled={!rows.length}>
               Export CSV
             </Button>
@@ -398,6 +442,7 @@ export default function AdminReturnsPage() {
               loading={loading}
               onClick={() => {
                 loadData(pagination.current, pagination.pageSize);
+                setRunsRefreshTick((t) => t + 1);
                 refreshMenuBadges();
               }}
             >
@@ -406,6 +451,14 @@ export default function AdminReturnsPage() {
           </Space>
         }
       />
+
+      {viewMode === "runs" ? (
+        <ReturnRunBoard
+          refreshTick={runsRefreshTick}
+          onRunsChanged={() => loadData(pagination.current, pagination.pageSize)}
+        />
+      ) : (
+        <>
 
       <StatCardGrid columns={5} style={{ marginBottom: 16 }}>
         <StatCard
@@ -502,6 +555,13 @@ export default function AdminReturnsPage() {
           columns={columns}
           dataSource={rows}
           loading={loading}
+          rowSelection={{
+            selectedRowKeys: selectedReturnIds,
+            onChange: setSelectedReturnIds,
+            getCheckboxProps: (r) => ({
+              disabled: r.status !== "returned_to_origin",
+            }),
+          }}
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
@@ -511,6 +571,8 @@ export default function AdminReturnsPage() {
           }}
         />
       </Card>
+      </>
+      )}
 
       <Modal
         title={`Handover Returned Parcel · ${handoverModal.shipment?.tracking_number || ""}`}
