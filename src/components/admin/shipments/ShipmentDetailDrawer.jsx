@@ -1680,11 +1680,17 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
         .sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0))
     : [];
 
-  const latestStatusEvent = useMemo(() => {
-    const list = Array.isArray(events) ? events : [];
-    const matched = list.filter((ev) => String(ev?.status || "").toLowerCase() === status);
-    return matched.length ? matched[matched.length - 1] : null;
-  }, [events, status]);
+  const statusEventsList = Array.isArray(view?.events)
+    ? view.events
+    : Array.isArray(shipment?.tracking_events)
+      ? shipment.tracking_events
+      : [];
+  const matchedStatusEvents = statusEventsList.filter(
+    (ev) => String(ev?.status || "").toLowerCase() === status,
+  );
+  const latestStatusEvent = matchedStatusEvents.length
+    ? matchedStatusEvents[matchedStatusEvents.length - 1]
+    : null;
 
   const currentBranchLabel =
     view?.currentBranch?.name ||
