@@ -5,6 +5,9 @@ import {
   Button,
   Card,
   Input,
+  Modal,
+  Popconfirm,
+  Radio,
   Space,
   Table,
   Tag,
@@ -20,11 +23,18 @@ import {
   CheckCircleOutlined,
   DownloadOutlined,
   StopOutlined,
+  SendOutlined,
 } from "@ant-design/icons";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
 import StatCard, { StatCardGrid } from "@/components/admin/ui/StatCard";
 import { useShipmentDrawer } from "@/components/admin/shipments/ShipmentDrawerProvider";
 import { getShipments } from "@/services/admin/shipmentService";
+import {
+  initiateShipmentReturn,
+  markShipmentReturnedToOrigin,
+  markShipmentReturnedToMerchant,
+} from "@/services/merchant/merchantShipmentService";
+import { refreshMenuBadges } from "@/hooks/useMenuBadges";
 import { formatMerchantLabel } from "@/lib/merchantLabel";
 import { exportToCsv } from "@/utils/csvHelper";
 
@@ -57,6 +67,15 @@ export default function AdminReturnsPage() {
   const [statusTab, setStatusTab] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [actionBusyId, setActionBusyId] = useState(null);
+  const [handoverModal, setHandoverModal] = useState({
+    open: false,
+    shipment: null,
+    mode: "pickup_rider",
+    receiverName: "",
+    remarks: "",
+    submitting: false,
+  });
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 15, total: 0 });
@@ -150,6 +169,83 @@ export default function AdminReturnsPage() {
     });
   };
 
+  const handleReceiveAtOrigin = async (record) => {
+    setActionBusyId(record.id);
+    try {
+      await markShipmentReturnedToOrigin(record.id, {
+        remarks: "Received back at origin branch.",
+      });
+      message.success(`${record.tracking_number} marked as received at origin branch.`);
+      loadData(pagination.current, pagination.pageSize);
+      refreshMenuBadges();
+    } catch (e) {
+      message.error(e?.response?.data?.message || e?.message || "Could not mark received at origin.");
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleInitiateRto = async (record) => {
+    setActionBusyId(record.id);
+    try {
+      await initiateShipmentReturn(record.id, {
+        reason: record.cancel_reason || "Cancelled after pickup — return to store.",
+      });
+      message.success(`Return initiated for ${record.tracking_number}.`);
+      loadData(pagination.current, pagination.pageSize);
+      refreshMenuBadges();
+    } catch (e) {
+      message.error(e?.response?.data?.message || e?.message || "Could not initiate return.");
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const openHandoverModal = (record) => {
+    setHandoverModal({
+      open: true,
+      shipment: record,
+      mode: "pickup_rider",
+      receiverName: record.merchant?.name || record.sender_name || "",
+      remarks: "",
+      submitting: false,
+    });
+  };
+
+  const submitHandover = async () => {
+    const s = handoverModal.shipment;
+    if (!s) return;
+    const modeLabel =
+      handoverModal.mode === "pickup_rider"
+        ? "Returned via next pickup rider"
+        : handoverModal.mode === "return_rider"
+          ? "Returned via assigned return rider"
+          : "Collected at branch by store";
+    const fullRemarks = [modeLabel, handoverModal.remarks?.trim()].filter(Boolean).join(" — ");
+
+    setHandoverModal((prev) => ({ ...prev, submitting: true }));
+    try {
+      await markShipmentReturnedToMerchant(s.id, {
+        receiver_name: handoverModal.receiverName?.trim() || s.merchant?.name || "Store staff",
+        remarks: fullRemarks,
+      });
+      message.success(`${s.tracking_number} handed over to store.`);
+      setHandoverModal({
+        open: false,
+        shipment: null,
+        mode: "pickup_rider",
+        receiverName: "",
+        remarks: "",
+        submitting: false,
+      });
+      loadData(pagination.current, pagination.pageSize);
+      refreshMenuBadges();
+    } catch (e) {
+      message.error(e?.response?.data?.message || e?.message || "Could not complete handover.");
+      setHandoverModal((prev) => ({ ...prev, submitting: false }));
+    }
+  };
+
   const columns = [
     {
       title: "Tracking",
@@ -234,9 +330,54 @@ export default function AdminReturnsPage() {
       key: "action",
       align: "right",
       render: (_, r) => (
-        <Button size="small" onClick={() => openShipment(r.id)}>
-          Open Details
-        </Button>
+        <Space size={6} wrap>
+          {r.status === "return_initiated" && (
+            <Popconfirm
+              title="Mark received at origin branch?"
+              description="Confirm this parcel has arrived back at the origin branch."
+              onConfirm={() => handleReceiveAtOrigin(r)}
+            >
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                loading={actionBusyId === r.id}
+                icon={<InboxOutlined />}
+              >
+                Receive at Origin
+              </Button>
+            </Popconfirm>
+          )}
+          {r.status === "returned_to_origin" && (
+            <Button
+              size="small"
+              type="primary"
+              style={{ background: "#0891b2", borderColor: "#0891b2" }}
+              icon={<SendOutlined />}
+              onClick={() => openHandoverModal(r)}
+            >
+              Handover to Store
+            </Button>
+          )}
+          {r.status === "cancelled" && r.current_branch_id && (
+            <Popconfirm
+              title="Initiate return to store?"
+              description="Queue this cancelled parcel for reverse transit / store handover."
+              onConfirm={() => handleInitiateRto(r)}
+            >
+              <Button
+                size="small"
+                loading={actionBusyId === r.id}
+                icon={<RollbackOutlined />}
+              >
+                Return to Store
+              </Button>
+            </Popconfirm>
+          )}
+          <Button size="small" onClick={() => openShipment(r.id)}>
+            Open Details
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -251,7 +392,15 @@ export default function AdminReturnsPage() {
             <Button size="small" icon={<DownloadOutlined />} onClick={handleExport} disabled={!rows.length}>
               Export CSV
             </Button>
-            <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => loadData(pagination.current, pagination.pageSize)}>
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              loading={loading}
+              onClick={() => {
+                loadData(pagination.current, pagination.pageSize);
+                refreshMenuBadges();
+              }}
+            >
               Refresh
             </Button>
           </Space>
@@ -362,6 +511,55 @@ export default function AdminReturnsPage() {
           }}
         />
       </Card>
+
+      <Modal
+        title={`Handover Returned Parcel · ${handoverModal.shipment?.tracking_number || ""}`}
+        open={handoverModal.open}
+        onCancel={() => setHandoverModal((prev) => ({ ...prev, open: false }))}
+        onOk={submitHandover}
+        okText="Confirm Returned to Store"
+        confirmLoading={handoverModal.submitting}
+        destroyOnClose
+      >
+        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+          <div>
+            <Text strong style={{ display: "block", marginBottom: 6, fontSize: 12 }}>
+              Handover Method
+            </Text>
+            <Radio.Group
+              value={handoverModal.mode}
+              onChange={(e) => setHandoverModal((prev) => ({ ...prev, mode: e.target.value }))}
+            >
+              <Space direction="vertical" size={6}>
+                <Radio value="pickup_rider">Next Pickup Rider (deliver during upcoming store pickup)</Radio>
+                <Radio value="return_rider">Assigned Return Rider</Radio>
+                <Radio value="store_walkin">Store Walk-in Collection at Branch</Radio>
+              </Space>
+            </Radio.Group>
+          </div>
+          <div>
+            <Text strong style={{ display: "block", marginBottom: 4, fontSize: 12 }}>
+              Received By (Store / Rider Name)
+            </Text>
+            <Input
+              placeholder="e.g. Store manager or rider name"
+              value={handoverModal.receiverName}
+              onChange={(e) => setHandoverModal((prev) => ({ ...prev, receiverName: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Text strong style={{ display: "block", marginBottom: 4, fontSize: 12 }}>
+              Remarks (optional)
+            </Text>
+            <Input.TextArea
+              rows={2}
+              placeholder="Optional handover notes..."
+              value={handoverModal.remarks}
+              onChange={(e) => setHandoverModal((prev) => ({ ...prev, remarks: e.target.value }))}
+            />
+          </div>
+        </Space>
+      </Modal>
     </div>
   );
 }

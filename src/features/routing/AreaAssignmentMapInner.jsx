@@ -195,10 +195,20 @@ export default function AreaAssignmentMapInner({
       const key = `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`;
       const n = seen[key] || 0;
       seen[key] = n + 1;
-      const shift = point.guessed ? n * 0.0015 : n * 0.0004;
+      if (n === 0) {
+        return { ...stop, point: { lat: point.lat, lng: point.lng, guessed: point.guessed } };
+      }
+      // Keep same-store/same-address pins tightly clustered around their true coordinate (~5–20m)
+      // instead of drifting diagonally across neighborhoods.
+      const angle = n * 2.399963;
+      const radius = Math.min(0.00018, 0.000045 * Math.sqrt(n));
       return {
         ...stop,
-        point: { lat: point.lat + shift, lng: point.lng + shift, guessed: point.guessed },
+        point: {
+          lat: point.lat + radius * Math.cos(angle),
+          lng: point.lng + radius * Math.sin(angle),
+          guessed: point.guessed,
+        },
       };
     });
   }, [stops]);
