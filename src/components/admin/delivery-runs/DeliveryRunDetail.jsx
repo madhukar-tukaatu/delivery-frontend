@@ -139,6 +139,7 @@ function RiderSelect({ riders, value, onChange, loading }) {
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
 import api from "@/lib/api";
+import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
 export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, refreshTick = 0, onChanged }) {
   const { can } = usePermissions();
@@ -373,10 +374,22 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
             ) : null}
           </div>
           {r.merchant?.name ? (
-            <Text type="secondary" style={{ fontSize: 11 }}>
+            <Text type="secondary" style={{ fontSize: 11, display: "block" }}>
               {r.merchant.name}
             </Text>
           ) : null}
+          {(r.parcel_type || parcelWeightKg(r) > 0) && (
+            <Space size={4} wrap style={{ marginTop: 2 }}>
+              {r.parcel_type && (
+                <Tag color={parcelTypeColor(r.parcel_type)} style={{ margin: 0, fontSize: 10.5 }}>
+                  {String(r.parcel_type).replace(/_/g, " ")}
+                </Tag>
+              )}
+              {parcelWeightKg(r) > 0 && (
+                <Tag style={{ margin: 0, fontSize: 10.5 }}>{parcelWeightKg(r)} kg</Tag>
+              )}
+            </Space>
+          )}
         </div>
       ),
     },

@@ -79,6 +79,7 @@ import {
 } from "@/services/admin/transferService";
 import OpenTrManager from "@/components/admin/transfers/OpenTrManager";
 import NetworkFlowDashboard from "@/components/admin/transfers/NetworkFlowDashboard";
+import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
 const { Text, Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -888,6 +889,14 @@ function NextHopMasterDetail({
             <Space size={4} wrap>
               <TransferStageTag shipment={s} />
               <ServiceTypeTag value={s.hop_meta?.service_type || s.service_type} />
+              {s.parcel_type && (
+                <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+                  {String(s.parcel_type).replace(/_/g, " ")}
+                </Tag>
+              )}
+              {parcelWeightKg(s) > 0 && (
+                <Tag style={{ margin: 0, fontSize: 11 }}>{parcelWeightKg(s)} kg</Tag>
+              )}
               {s.open_tr_number ? (
                 <Tooltip title="Loaded on this open TR (not dispatched yet)">
                   <Tag color="blue" style={{ margin: 0 }}>On {s.open_tr_number}</Tag>
@@ -3193,6 +3202,14 @@ export default function TransfersPage() {
         <Space size={4} wrap>
           <TransferStageTag shipment={s} />
           <ServiceTypeTag value={s.hop_meta?.service_type || s.service_type} />
+          {s.parcel_type && (
+            <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+              {String(s.parcel_type).replace(/_/g, " ")}
+            </Tag>
+          )}
+          {parcelWeightKg(s) > 0 && (
+            <Tag style={{ margin: 0, fontSize: 11 }}>{parcelWeightKg(s)} kg</Tag>
+          )}
         </Space>
       </Space>
     ),
