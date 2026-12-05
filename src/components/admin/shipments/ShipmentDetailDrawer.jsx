@@ -55,6 +55,8 @@ import BranchShareBreakdown from "@/components/admin/shipments/BranchShareBreakd
 import EditDeliveryLocationModal from "@/components/admin/shipments/EditDeliveryLocationModal";
 import EditShipmentModal from "@/components/admin/shipments/EditShipmentModal";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import EditLockBanner from "@/components/admin/ui/EditLockBanner";
+import useEditLock from "@/hooks/useEditLock";
 import { usePermissions } from "@/hooks/usePermission";
 import {
   cancelShipment,
@@ -597,6 +599,11 @@ function FieldDescriptions({ items, column = 1 }) {
 /* -------------------------------------------------------------------------- */
 
 export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
+  const editLock = useEditLock({
+    type: "shipment",
+    id: shipmentId,
+    enabled: Boolean(open && shipmentId),
+  });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -2119,6 +2126,16 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
         </div>
       ) : (
         <div className={styles.body}>
+          <EditLockBanner
+            lockedBy={editLock.lockedBy}
+            takenOverBy={editLock.takenOverBy}
+            resourceLabel="shipment"
+            onLeave={() => {
+              editLock.release();
+              onClose?.();
+            }}
+            onTakeOver={editLock.takeOver}
+          />
           {statusAlerts}
 
           {/* Stepper Card */}

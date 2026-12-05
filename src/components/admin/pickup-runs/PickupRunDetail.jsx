@@ -88,6 +88,8 @@ const ITEM_STATUS_META = {
 
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import EditLockBanner from "@/components/admin/ui/EditLockBanner";
+import useEditLock from "@/hooks/useEditLock";
 import api from "@/lib/api";
 
 export default function PickupRunDetail({ runId, branchId = null, onBack = null, onRunUpdated = null, onOpenPickup = null }) {
@@ -113,6 +115,11 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
   const [closeNotes, setCloseNotes] = useState("");
   const [mapModal, setMapModal] = useState(false);
   const [detailTab, setDetailTab] = useState("split");
+  const editLock = useEditLock({
+    type: "pickup_run",
+    id: runId,
+    enabled: Boolean(runId),
+  });
 
   // Shipment receiving / discrepancy states
   const [rejectModal, setRejectModal] = useState(false);
@@ -438,6 +445,13 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
           </Space>
         }
       >
+        <EditLockBanner
+          lockedBy={editLock.lockedBy}
+          takenOverBy={editLock.takenOverBy}
+          resourceLabel="pickup run"
+          onLeave={onBack}
+          onTakeOver={editLock.takeOver}
+        />
         <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
           <Col xs={12} sm={6} md={4}>
             <div className="admin-kpi-tile">

@@ -138,6 +138,8 @@ function RiderSelect({ riders, value, onChange, loading }) {
  */
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import EditLockBanner from "@/components/admin/ui/EditLockBanner";
+import useEditLock from "@/hooks/useEditLock";
 import api from "@/lib/api";
 import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
@@ -167,6 +169,11 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
   // run modals here sit at 990 to keep the drawer on top.
   const { openShipment } = useShipmentDrawer();
   const [detailTab, setDetailTab] = useState("table");
+  const editLock = useEditLock({
+    type: "delivery_run",
+    id: runId,
+    enabled: Boolean(runId),
+  });
 
   const load = useCallback(async () => {
     if (!runId) return;
@@ -483,6 +490,12 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
             </Space>
           }
         >
+          <EditLockBanner
+            lockedBy={editLock.lockedBy}
+            takenOverBy={editLock.takenOverBy}
+            resourceLabel="delivery run"
+            onTakeOver={editLock.takeOver}
+          />
           <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
             <Col xs={12} md={6}>
               <div className="admin-kpi-tile">

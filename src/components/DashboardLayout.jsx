@@ -464,7 +464,8 @@ export default function DashboardLayout({ section: propsSection = "admin", child
     const channelName = `user.${u.id}`;
     if (echo) {
       try {
-        echo.private(channelName).listen(".user.access.updated", (payload) => {
+        const userChan = echo.private(channelName);
+        userChan.listen(".user.access.updated", (payload) => {
           const action = payload?.action;
           if (action === "account_disabled" || action === "account_deleted") {
             Modal.error({
@@ -488,6 +489,14 @@ export default function DashboardLayout({ section: propsSection = "admin", child
             payload?.message ||
               "Your permissions were updated by an administrator."
           );
+        });
+        userChan.listen(".edit.lock.taken_over", (payload) => {
+          window.dispatchEvent(
+            new CustomEvent("edit-lock:taken-over", { detail: payload })
+          );
+          if (payload?.message) {
+            message.warning(payload.message, 5);
+          }
         });
       } catch {
         // ignore websocket errors
