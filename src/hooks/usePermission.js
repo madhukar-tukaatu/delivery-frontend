@@ -258,6 +258,26 @@ export function usePermissions() {
   );
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onAuthUpdated = () => {
+      cachedUser = null;
+      const fresh = getStoredUser();
+      if (fresh) {
+        cachedUser = fresh;
+        setUser(fresh);
+      } else {
+        setUser(null);
+      }
+    };
+    window.addEventListener("auth:updated", onAuthUpdated);
+    window.addEventListener("storage", onAuthUpdated);
+    return () => {
+      window.removeEventListener("auth:updated", onAuthUpdated);
+      window.removeEventListener("storage", onAuthUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
 
     /*

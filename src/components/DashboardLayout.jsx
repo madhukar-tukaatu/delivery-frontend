@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Layout, Menu, Typography, Button, Space, Spin, Empty,
-  Avatar, Dropdown, Badge, Tooltip, Drawer, Modal, message,
+  Avatar, Dropdown, Badge, Tooltip, Drawer, message, Modal,
 } from "antd";
 import {
   AppstoreOutlined, ShopOutlined, NodeIndexOutlined, InboxOutlined,
@@ -20,7 +20,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { clearAuth, getUser, hasPermission } from "@/lib/auth";
 import { getMyMenus } from "@/services/menuService";
-import useMenuBadges, { refreshMenuBadges } from "@/hooks/useMenuBadges";
+import useMenuBadges from "@/hooks/useMenuBadges";
 import { getEcho } from "@/lib/echo";
 import api from "@/lib/api";
 
@@ -360,7 +360,6 @@ export default function DashboardLayout({ section: propsSection = "admin", child
   const [openKeys, setOpenKeys] = useState([]);
   const [isMobile, setIsMobile] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const revokedShownRef = useRef(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -379,45 +378,6 @@ export default function DashboardLayout({ section: propsSection = "admin", child
     setMobileDrawerOpen(false);
   }, [pathname]);
 
-  const reloadMenusAndCheckAccess = useCallback(async (reason = "") => {
-    try {
-      const data = await getMyMenus(section);
-      const nextMenus = withReturnAndCancellationMenu(withMarketplaceMenu(Array.isArray(data) ? data : []));
-      setMenus(nextMenus);
-      refreshMenuBadges();
-
-      // Check if the current route is still permitted in the refreshed menu tree
-      const allowedPaths = [];
-      const collectPaths = (list = []) => {
-        list.forEach((item) => {
-          if (item?.path) allowedPaths.push(item.path);
-          if (item?.children?.length) collectPaths(item.children);
-        });
-      };
-      collectPaths(nextMenus);
-
-      const isAllowedHere =
-        allowedPaths.length === 0 ||
-        allowedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-
-      if (!isAllowedHere && !revokedShownRef.current) {
-        revokedShownRef.current = true;
-        const fallback = allowedPaths[0] || `/${section}/dashboard`;
-        Modal.warning({
-          title: "Access Permissions Updated",
-          content: reason || "An administrator updated your permissions. You no longer have access to this page.",
-          okText: "Go to Permitted Page",
-          onOk: () => {
-            revokedShownRef.current = false;
-            router.replace(fallback);
-          },
-        });
-      }
-    } catch {
-      /* handled by 401/403 interceptor if revoked */
-    }
-  }, [section, pathname, router]);
-
   useEffect(() => {
     let active = true;
     async function loadMenus() {
@@ -435,93 +395,116 @@ export default function DashboardLayout({ section: propsSection = "admin", child
     return () => { active = false; };
   }, [section]);
 
-  // Real-time permission & account revocation listener (Echo + 401/403 events)
+  // Real-time permission / account revocation enforcement via Echo + 403 listener
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
+    const u = getUser();
+    if (!u?.id) return undefined;
 
-    const handleRevoked = (e) => {
-      if (revokedShownRef.current) return;
-      revokedShownRef.current = true;
-      clearAuth();
-      Modal.error({
-        title: "Account Access Revoked",
-        content: e?.detail?.message || "Your account has been disabled, removed, or your session has expired.",
-        okText: "Sign In",
-        onOk: () => {
-          revokedShownRef.current = false;
+    const refreshAccess = async (noticeMsg) => {
+      try {
+        const [meRes, menuRes] = await Promise.all([
+          api.get("/me"),
+          getMyMenus(section),
+        ]);
+        const freshUser = meRes?.data?.data ?? meRes?.data ?? null;
+        if (freshUser?.id) {
+          localStorage.setItem("user", JSON.stringify(freshUser));
+          window.dispatchEvent(new Event("auth:updated"));
+        }
+        const nextMenus = withReturnAndCancellationMenu(
+          withMarketplaceMenu(Array.isArray(menuRes) ? menuRes : [])
+        );
+        setMenus(nextMenus);
+
+        if (noticeMsg) {
+          message.warning(noticeMsg, 5);
+        }
+
+        // Check if current route is still accessible in updated menus
+        const collectPaths = (list) =>
+          (list || []).flatMap((m) => [
+            ...(m.path ? [m.path] : []),
+            ...collectPaths(m.children),
+          ]);
+        const allowedPaths = collectPaths(nextMenus);
+        const stillAllowed =
+          allowedPaths.length === 0 ||
+          allowedPaths.some(
+            (p) => pathname === p || pathname.startsWith(`${p}/`)
+          );
+        if (!stillAllowed) {
+          const fallback = allowedPaths[0] || `/${section}/dashboard`;
+          Modal.warning({
+            title: "Access Removed",
+            content:
+              "Your access to this section was removed by an administrator. Redirecting you to an allowed page.",
+            okText: "OK",
+            onOk: () => router.replace(fallback),
+          });
+          router.replace(fallback);
+        }
+      } catch (err) {
+        if (err?.response?.status === 401) {
+          clearAuth();
           router.replace("/login");
-        },
-      });
+        }
+      }
     };
 
     const handleForbidden = (e) => {
-      message.warning(e?.detail?.message || "Permission denied — refreshing your access...");
-      reloadMenusAndCheckAccess(e?.detail?.message);
+      refreshAccess(
+        e?.detail?.message ||
+          "Access denied. Your permissions may have changed."
+      );
     };
-
-    window.addEventListener("access:revoked", handleRevoked);
-    window.addEventListener("access:forbidden", handleForbidden);
+    window.addEventListener("auth:forbidden", handleForbidden);
 
     const echo = getEcho();
-    const channels = [];
-    if (echo && user?.id) {
-      const handleAccessEvent = async (payload) => {
-        const targetUserId = payload?.user_id ? Number(payload.user_id) : null;
-        const targetRole = payload?.role_name ? String(payload.role_name).toLowerCase() : null;
-        const myRoles = (Array.isArray(user?.roles) ? user.roles : [user?.role]).map((r) => String(r || "").toLowerCase());
-
-        if (targetUserId && targetUserId !== Number(user.id)) return;
-        if (targetRole && !myRoles.includes(targetRole)) return;
-
-        if (payload?.action === "account_disabled") {
-          handleRevoked({ detail: { message: "Your account has been disabled or removed by an administrator." } });
-          return;
-        }
-
-        // Refresh stored user permissions & menus immediately
-        try {
-          const me = await api.get("/auth/me").catch(() => api.get("/me"));
-          const freshUser = me?.data?.data?.user || me?.data?.data || me?.data?.user;
-          if (freshUser) {
-            if (freshUser.is_active === false) {
-              handleRevoked({ detail: { message: "Your account has been disabled by an administrator." } });
-              return;
-            }
-            localStorage.setItem("user", JSON.stringify(freshUser));
-          }
-        } catch {
-          /* ignore */
-        }
-
-        message.info("Your permissions were updated by an administrator.");
-        reloadMenusAndCheckAccess("Your permissions were updated by an administrator.");
-      };
-
+    const channelName = `user.${u.id}`;
+    if (echo) {
       try {
-        const staffCh = echo.private(`staff.${user.id}`);
-        staffCh.listen(".user.access.updated", handleAccessEvent);
-        channels.push(`staff.${user.id}`);
-
-        const adminCh = echo.private("admin.dashboard");
-        adminCh.listen(".user.access.updated", handleAccessEvent);
-        channels.push("admin.dashboard");
+        echo.private(channelName).listen(".user.access.updated", (payload) => {
+          const action = payload?.action;
+          if (action === "account_disabled" || action === "account_deleted") {
+            Modal.error({
+              title: "Session Ended",
+              content:
+                payload?.message ||
+                "Your account access was disabled or removed by an administrator.",
+              okText: "Go to Login",
+              onOk: () => {
+                clearAuth();
+                router.replace("/login");
+              },
+            });
+            setTimeout(() => {
+              clearAuth();
+              router.replace("/login");
+            }, 2500);
+            return;
+          }
+          refreshAccess(
+            payload?.message ||
+              "Your permissions were updated by an administrator."
+          );
+        });
       } catch {
-        /* ignore */
+        // ignore websocket errors
       }
     }
 
     return () => {
-      window.removeEventListener("access:revoked", handleRevoked);
-      window.removeEventListener("access:forbidden", handleForbidden);
-      channels.forEach((name) => {
+      window.removeEventListener("auth:forbidden", handleForbidden);
+      if (echo) {
         try {
-          echo?.leave(name);
+          echo.leave(channelName);
         } catch {
-          /* ignore */
+          // ignore
         }
-      });
+      }
     };
-  }, [user?.id, reloadMenusAndCheckAccess, router]);
+  }, [section, pathname, router]);
 
   const badges = useMenuBadges(section, pathname);
   // Structure only (no badges) drives the default open groups.
