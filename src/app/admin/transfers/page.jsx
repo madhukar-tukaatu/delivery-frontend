@@ -3973,7 +3973,14 @@ export default function TransfersPage() {
         icon={<SwapOutlined />}
         tags={<RealtimeStatusBadge connected={realtimeConnected} />}
         actions={
-          <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          <Space size={6}>
+            <Link href="/admin/transport">
+              <Button size="small" icon={<CarOutlined />}>
+                Fleet &amp; Fares
+              </Button>
+            </Link>
+            <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          </Space>
         }
       />
       <Card className="admin-card" size="small" style={{ marginBottom: 8 }} styles={{ body: { padding: 10 } }}>

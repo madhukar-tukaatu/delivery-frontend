@@ -148,20 +148,6 @@ function withReturnAndCancellationMenu(menus) {
     });
   }
 
-  const hasTransport = children.some((c) => c?.path === "/admin/transport");
-  if (!hasTransport) {
-    const dispatchesIndex = children.findIndex((c) => c?.path === "/admin/dispatches");
-    const insertTransportAt = dispatchesIndex >= 0 ? dispatchesIndex + 1 : children.length;
-    children.splice(insertTransportAt, 0, {
-      id: "transport",
-      key: "transport.view",
-      label: "Transport Management",
-      path: "/admin/transport",
-      icon: "truck",
-      permission: "transport.view",
-    });
-  }
-
   list[opsIndex] = { ...ops, children };
   return list;
 }
