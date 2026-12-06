@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Button,
   Card,
@@ -42,6 +43,7 @@ import {
 import { refreshMenuBadges } from "@/hooks/useMenuBadges";
 import { formatMerchantLabel } from "@/lib/merchantLabel";
 import { exportToCsv } from "@/utils/csvHelper";
+import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
 const { Text } = Typography;
 
@@ -276,6 +278,65 @@ export default function AdminReturnsPage() {
             <Text type="secondary" style={{ fontSize: 11 }}>
               ID #{r.id} · {r.created_at?.slice(0, 10)}
             </Text>
+            {(r.parcel_type || parcelWeightKg(r) > 0) && (
+              <Space size={4} wrap>
+                {r.parcel_type && (
+                  <Tag color={parcelTypeColor(r.parcel_type)} style={{ margin: 0, fontSize: 10.5 }}>
+                    {String(r.parcel_type).replace(/_/g, " ")}
+                  </Tag>
+                )}
+                {parcelWeightKg(r) > 0 && (
+                  <Tag style={{ margin: 0, fontSize: 10.5 }}>{parcelWeightKg(r)} kg</Tag>
+                )}
+              </Space>
+            )}
+          </Space>
+        );
+      },
+    },
+    {
+      title: "Route & Custody",
+      key: "route_custody",
+      render: (_, r) => {
+        const originName = r.origin_branch?.name || "Origin";
+        const destName = r.destination_branch?.name || "Destination";
+        const currentName = r.current_branch?.name || null;
+        const isTransfer =
+          r.origin_branch_id &&
+          r.destination_branch_id &&
+          Number(r.origin_branch_id) !== Number(r.destination_branch_id);
+        const needsReverseTr =
+          r.status === "return_initiated" &&
+          r.current_branch_id &&
+          r.origin_branch_id &&
+          Number(r.current_branch_id) !== Number(r.origin_branch_id);
+
+        return (
+          <Space direction="vertical" size={2}>
+            <Space size={4} wrap>
+              <Tag color={isTransfer ? "orange" : "green"} style={{ margin: 0, fontSize: 10.5 }}>
+                {isTransfer ? "Inter-Branch Transfer" : "Last-Mile"}
+              </Tag>
+              {needsReverseTr && (
+                <Link href="/admin/transfers">
+                  <Tag color="volcano" style={{ margin: 0, fontSize: 10.5, cursor: "pointer" }}>
+                    Needs Reverse TR →
+                  </Tag>
+                </Link>
+              )}
+            </Space>
+            <Text style={{ fontSize: 11.5 }}>
+              {originName} → {destName}
+            </Text>
+            {currentName ? (
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                At: <strong>{currentName}</strong>
+              </Text>
+            ) : (
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                Not at branch
+              </Text>
+            )}
           </Space>
         );
       },
