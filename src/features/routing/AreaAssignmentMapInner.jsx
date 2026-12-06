@@ -699,8 +699,8 @@ export default function AreaAssignmentMapInner({
             )}
             <MapContainer center={[27.69, 85.36]} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
               <TileLayer
-                attribution='&copy; OpenStreetMap &copy; CARTO'
-                url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+                attribution='&copy; OpenStreetMap'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <Fit points={route?.positions?.length ? route.positions.map(([lat, lng]) => ({ lat, lng })) : points} />
               {(() => {

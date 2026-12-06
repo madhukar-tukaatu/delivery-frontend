@@ -13,13 +13,9 @@ import L from "leaflet";
 import { Button, Input, Segmented, Space, Typography } from "antd";
 
 const TILE_LAYERS = {
-  voyager: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-  },
   osm: {
     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: "&copy; OpenStreetMap",
+    attribution: "&copy; OpenStreetMap contributors",
   },
   sat: {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -84,7 +80,7 @@ export default function BranchCoordinatePicker({
   height = 360,
 }) {
   const [mounted, setMounted] = useState(false);
-  const [tileMode, setTileMode] = useState("voyager");
+  const [tileMode, setTileMode] = useState("osm");
 
   const lat = toNumber(latitude);
   const lng = toNumber(longitude);
@@ -141,7 +137,7 @@ export default function BranchCoordinatePicker({
     );
   }
 
-  const activeTile = TILE_LAYERS[tileMode] || TILE_LAYERS.voyager;
+  const activeTile = TILE_LAYERS[tileMode] || TILE_LAYERS.osm;
 
   return (
     <Space direction="vertical" size={8} style={{ width: "100%" }}>
@@ -174,8 +170,7 @@ export default function BranchCoordinatePicker({
           value={tileMode}
           onChange={setTileMode}
           options={[
-            { label: "Street (EN)", value: "voyager" },
-            { label: "OSM", value: "osm" },
+            { label: "Street Map", value: "osm" },
             { label: "Satellite", value: "sat" },
           ]}
         />
