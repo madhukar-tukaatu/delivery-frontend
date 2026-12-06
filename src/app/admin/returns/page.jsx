@@ -40,6 +40,7 @@ import {
   markShipmentReturnedToOrigin,
   markShipmentReturnedToMerchant,
 } from "@/services/merchant/merchantShipmentService";
+import api from "@/lib/api";
 import { refreshMenuBadges } from "@/hooks/useMenuBadges";
 import { formatMerchantLabel } from "@/lib/merchantLabel";
 import { exportToCsv } from "@/utils/csvHelper";
@@ -207,6 +208,20 @@ export default function AdminReturnsPage() {
       refreshMenuBadges();
     } catch (e) {
       message.error(e?.response?.data?.message || e?.message || "Could not initiate return.");
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleReopenPickup = async (record) => {
+    setActionBusyId(record.id);
+    try {
+      await api.post(`/admin/shipments/${record.id}/reopen-pickup`);
+      message.success(`${record.tracking_number} re-opened for pickup.`);
+      loadData(pagination.current, pagination.pageSize);
+      refreshMenuBadges();
+    } catch (e) {
+      message.error(e?.response?.data?.message || e?.message || "Could not re-open for pickup.");
     } finally {
       setActionBusyId(null);
     }
@@ -466,7 +481,7 @@ export default function AdminReturnsPage() {
               Handover to Store
             </Button>
           )}
-          {r.status === "cancelled" && r.current_branch_id && (
+          {r.status === "cancelled" && (r.current_branch_id || r.picked_up_at) && (
             <Popconfirm
               title="Initiate return to store?"
               description="Queue this cancelled parcel for reverse transit / store handover."
@@ -478,6 +493,23 @@ export default function AdminReturnsPage() {
                 icon={<RollbackOutlined />}
               >
                 Return to Store
+              </Button>
+            </Popconfirm>
+          )}
+          {r.status === "cancelled" && !r.current_branch_id && !r.picked_up_at && (
+            <Popconfirm
+              title="Re-open for new pickup?"
+              description="Moves this cancelled shipment back to Awaiting Pickup."
+              onConfirm={() => handleReopenPickup(r)}
+            >
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                loading={actionBusyId === r.id}
+                icon={<ReloadOutlined />}
+              >
+                Re-open for Pickup
               </Button>
             </Popconfirm>
           )}
