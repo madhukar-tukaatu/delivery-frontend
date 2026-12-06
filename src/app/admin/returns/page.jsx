@@ -390,9 +390,46 @@ export default function AdminReturnsPage() {
     {
       title: "Status",
       dataIndex: "status",
-      render: (st) => {
+      render: (st, r) => {
         const meta = STATUS_META[st] || { label: st || "Return", color: "orange" };
-        return <Tag color={meta.color}>{meta.label}</Tag>;
+        const hasCustody = Boolean(r.current_branch_id || r.picked_up_at);
+        const isTransfer =
+          r.origin_branch_id &&
+          r.destination_branch_id &&
+          Number(r.origin_branch_id) !== Number(r.destination_branch_id);
+        const needsReverseTr =
+          st === "return_initiated" &&
+          r.current_branch_id &&
+          r.origin_branch_id &&
+          Number(r.current_branch_id) !== Number(r.origin_branch_id);
+
+        let stageLabel = meta.label;
+        let nextHint = "";
+        if (st === "cancelled") {
+          stageLabel = hasCustody ? "Cancelled After Pickup" : "Cancelled Before Pickup";
+          nextHint = hasCustody
+            ? "Physical parcel at branch — click Return to Store"
+            : "No physical parcel — record only";
+        } else if (st === "return_initiated") {
+          nextHint = needsReverseTr
+            ? `Dispatch reverse TR to ${r.origin_branch?.name || "origin"}`
+            : "Click Receive at Origin when parcel arrives";
+        } else if (st === "returned_to_origin") {
+          nextHint = "Tick for Return Run (RR) or click Handover to Store";
+        } else if (st === "returned_to_merchant") {
+          nextHint = "Completed — handed back to store";
+        }
+
+        return (
+          <Space direction="vertical" size={2}>
+            <Tag color={meta.color} style={{ margin: 0 }}>{stageLabel}</Tag>
+            {nextHint && (
+              <Text type="secondary" style={{ fontSize: 11 }}>
+                {nextHint}
+              </Text>
+            )}
+          </Space>
+        );
       },
     },
     {
