@@ -60,6 +60,29 @@ export default function EditDeliveryLocationModal({
   const [saving, setSaving] = useState(false);
   const [previewData, setPreviewData] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [mapSearchQuery, setMapSearchQuery] = useState("");
+  const [mapSearching, setMapSearching] = useState(false);
+  const [mapResults, setMapResults] = useState([]);
+
+  const handleMapSearch = async () => {
+    const q = mapSearchQuery.trim();
+    if (!q) return;
+    setMapSearching(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=np&limit=5&q=${encodeURIComponent(q)}`
+      );
+      const list = await res.json();
+      setMapResults(Array.isArray(list) ? list : []);
+      if (!Array.isArray(list) || list.length === 0) {
+        message.info("No matching location found on map.");
+      }
+    } catch {
+      message.error("Map search failed.");
+    } finally {
+      setMapSearching(false);
+    }
+  };
 
   // Initialize form when shipment changes or modal opens
   useEffect(() => {
@@ -346,16 +369,69 @@ export default function EditDeliveryLocationModal({
             </Col>
           </Row>
 
-          {/* Map Coordinate Picker */}
-          <div style={{ marginBottom: 16 }}>
-            <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+          {/* Map Coordinate Picker with Search */}
+          <div style={{ marginBottom: 12 }}>
+            <Space.Compact style={{ width: "100%", marginBottom: 6 }}>
+              <Input
+                size="small"
+                allowClear
+                placeholder="Search place on map (e.g. Bhimeshwor, Baluwatar, Pokhara)..."
+                value={mapSearchQuery}
+                onChange={(e) => setMapSearchQuery(e.target.value)}
+                onPressEnter={(e) => {
+                  e.preventDefault();
+                  handleMapSearch();
+                }}
+              />
+              <Button size="small" type="primary" loading={mapSearching} onClick={handleMapSearch}>
+                Search Map
+              </Button>
+            </Space.Compact>
+            {mapResults.length > 0 && (
+              <div
+                style={{
+                  marginBottom: 8,
+                  maxHeight: 120,
+                  overflowY: "auto",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 6,
+                  background: "#f8fafc",
+                }}
+              >
+                {mapResults.map((item) => (
+                  <div
+                    key={item.place_id}
+                    style={{
+                      padding: "4px 8px",
+                      fontSize: 12,
+                      cursor: "pointer",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                    onClick={() => {
+                      const lat = Number(item.lat);
+                      const lng = Number(item.lon);
+                      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        handleCoordinateChange({ latitude: lat, longitude: lng });
+                        form.setFieldsValue({
+                          delivery_address: item.display_name,
+                        });
+                      }
+                      setMapResults([]);
+                    }}
+                  >
+                    📍 {item.display_name}
+                  </div>
+                ))}
+              </div>
+            )}
+            <Text type="secondary" style={{ fontSize: 11.5, display: "block", marginBottom: 6 }}>
               Click on the map or drag the pin to pinpoint the exact delivery location:
             </Text>
             <BranchCoordinatePicker
               latitude={curLat}
               longitude={curLng}
               onChange={handleCoordinateChange}
-              height={280}
+              height={260}
             />
           </div>
         </Form>

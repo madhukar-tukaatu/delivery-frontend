@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Layout, Menu, Typography, Button, Space, Spin, Empty,
-  Avatar, Dropdown, Badge, Tooltip, Drawer,
+  Avatar, Dropdown, Badge, Tooltip, Drawer, message, Modal,
 } from "antd";
 import {
   AppstoreOutlined, ShopOutlined, NodeIndexOutlined, InboxOutlined,
@@ -21,6 +21,8 @@ import Image from "next/image";
 import { clearAuth, getUser, hasPermission } from "@/lib/auth";
 import { getMyMenus } from "@/services/menuService";
 import useMenuBadges from "@/hooks/useMenuBadges";
+import { getEcho } from "@/lib/echo";
+import api from "@/lib/api";
 
 const { Header, Sider, Content } = Layout;
 
@@ -378,6 +380,126 @@ export default function DashboardLayout({ section: propsSection = "admin", child
     loadMenus();
     return () => { active = false; };
   }, [section]);
+
+  // Real-time permission / account revocation enforcement via Echo + 403 listener
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const u = getUser();
+    if (!u?.id) return undefined;
+
+    const refreshAccess = async (noticeMsg) => {
+      try {
+        const [meRes, menuRes] = await Promise.all([
+          api.get("/me"),
+          getMyMenus(section),
+        ]);
+        const freshUser = meRes?.data?.data ?? meRes?.data ?? null;
+        if (freshUser?.id) {
+          localStorage.setItem("user", JSON.stringify(freshUser));
+          window.dispatchEvent(new Event("auth:updated"));
+        }
+        const nextMenus = withReturnAndCancellationMenu(
+          withMarketplaceMenu(Array.isArray(menuRes) ? menuRes : [])
+        );
+        setMenus(nextMenus);
+
+        if (noticeMsg) {
+          message.warning(noticeMsg, 5);
+        }
+
+        // Check if current route is still accessible in updated menus
+        const collectPaths = (list) =>
+          (list || []).flatMap((m) => [
+            ...(m.path ? [m.path] : []),
+            ...collectPaths(m.children),
+          ]);
+        const allowedPaths = collectPaths(nextMenus);
+        const stillAllowed =
+          allowedPaths.length === 0 ||
+          allowedPaths.some(
+            (p) => pathname === p || pathname.startsWith(`${p}/`)
+          );
+        if (!stillAllowed) {
+          const fallback = allowedPaths[0] || `/${section}/dashboard`;
+          Modal.warning({
+            title: "Access Removed",
+            content:
+              "Your access to this section was removed by an administrator. Redirecting you to an allowed page.",
+            okText: "OK",
+            onOk: () => router.replace(fallback),
+          });
+          router.replace(fallback);
+        }
+      } catch (err) {
+        if (err?.response?.status === 401) {
+          clearAuth();
+          router.replace("/login");
+        }
+      }
+    };
+
+    const handleForbidden = (e) => {
+      refreshAccess(
+        e?.detail?.message ||
+          "Access denied. Your permissions may have changed."
+      );
+    };
+    window.addEventListener("auth:forbidden", handleForbidden);
+
+    const echo = getEcho();
+    const channelName = `user.${u.id}`;
+    if (echo) {
+      try {
+        const userChan = echo.private(channelName);
+        userChan.listen(".user.access.updated", (payload) => {
+          const action = payload?.action;
+          if (action === "account_disabled" || action === "account_deleted") {
+            Modal.error({
+              title: "Session Ended",
+              content:
+                payload?.message ||
+                "Your account access was disabled or removed by an administrator.",
+              okText: "Go to Login",
+              onOk: () => {
+                clearAuth();
+                router.replace("/login");
+              },
+            });
+            setTimeout(() => {
+              clearAuth();
+              router.replace("/login");
+            }, 2500);
+            return;
+          }
+          refreshAccess(
+            payload?.message ||
+              "Your permissions were updated by an administrator."
+          );
+        });
+        userChan.listen(".edit.lock.taken_over", (payload) => {
+          window.dispatchEvent(
+            new CustomEvent("edit-lock:taken-over", { detail: payload })
+          );
+          if (payload?.message) {
+            message.warning(payload.message, 5);
+          }
+        });
+      } catch {
+        // ignore websocket errors
+      }
+    }
+
+    return () => {
+      window.removeEventListener("auth:forbidden", handleForbidden);
+      if (echo) {
+        try {
+          echo.leave(channelName);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [section, pathname, router]);
 
   const badges = useMenuBadges(section, pathname);
   // Structure only (no badges) drives the default open groups.

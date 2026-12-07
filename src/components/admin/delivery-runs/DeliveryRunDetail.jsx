@@ -138,7 +138,10 @@ function RiderSelect({ riders, value, onChange, loading }) {
  */
 import { usePermissions } from "@/hooks/usePermission";
 import DeleteImpactModal from "@/components/admin/ui/DeleteImpactModal";
+import EditLockBanner from "@/components/admin/ui/EditLockBanner";
+import useEditLock from "@/hooks/useEditLock";
 import api from "@/lib/api";
+import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
 export default function DeliveryRunDetail({ runId, branchId = null, canManage = false, refreshTick = 0, onChanged }) {
   const { can } = usePermissions();
@@ -166,6 +169,11 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
   // run modals here sit at 990 to keep the drawer on top.
   const { openShipment } = useShipmentDrawer();
   const [detailTab, setDetailTab] = useState("table");
+  const editLock = useEditLock({
+    type: "delivery_run",
+    id: runId,
+    enabled: Boolean(runId),
+  });
 
   const load = useCallback(async () => {
     if (!runId) return;
@@ -373,10 +381,22 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
             ) : null}
           </div>
           {r.merchant?.name ? (
-            <Text type="secondary" style={{ fontSize: 11 }}>
+            <Text type="secondary" style={{ fontSize: 11, display: "block" }}>
               {r.merchant.name}
             </Text>
           ) : null}
+          {(r.parcel_type || parcelWeightKg(r) > 0) && (
+            <Space size={4} wrap style={{ marginTop: 2 }}>
+              {r.parcel_type && (
+                <Tag color={parcelTypeColor(r.parcel_type)} style={{ margin: 0, fontSize: 10.5 }}>
+                  {String(r.parcel_type).replace(/_/g, " ")}
+                </Tag>
+              )}
+              {parcelWeightKg(r) > 0 && (
+                <Tag style={{ margin: 0, fontSize: 10.5 }}>{parcelWeightKg(r)} kg</Tag>
+              )}
+            </Space>
+          )}
         </div>
       ),
     },
@@ -470,6 +490,12 @@ export default function DeliveryRunDetail({ runId, branchId = null, canManage = 
             </Space>
           }
         >
+          <EditLockBanner
+            lockedBy={editLock.lockedBy}
+            takenOverBy={editLock.takenOverBy}
+            resourceLabel="delivery run"
+            onTakeOver={editLock.takeOver}
+          />
           <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
             <Col xs={12} md={6}>
               <div className="admin-kpi-tile">

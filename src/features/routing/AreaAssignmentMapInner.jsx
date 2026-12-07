@@ -86,6 +86,19 @@ function pinIcon(mode, selected, color, vehicle, locked) {
   });
 }
 
+function clusterIcon(count, selectedCount, color, locked) {
+  const bg = color || "#0891b2";
+  const ring = selectedCount > 0 ? "0 0 0 3px #d97706" : "0 2px 6px rgba(0,0,0,.38)";
+  const badgeText = count > 99 ? "99+" : String(count);
+  const html = `<div style="min-width:34px;height:34px;padding:0 6px;border-radius:17px;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:${ring};font-size:12px;font-weight:800;opacity:${locked ? 0.65 : 1};cursor:pointer">${badgeText}</div>`;
+  return L.divIcon({
+    className: "",
+    html,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+}
+
 function Fit({ points }) {
   const map = useMap();
   const key = points.map((p) => p.lat.toFixed(5) + "," + p.lng.toFixed(5)).join("|");
@@ -195,10 +208,20 @@ export default function AreaAssignmentMapInner({
       const key = `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`;
       const n = seen[key] || 0;
       seen[key] = n + 1;
-      const shift = point.guessed ? n * 0.0015 : n * 0.0004;
+      if (n === 0) {
+        return { ...stop, point: { lat: point.lat, lng: point.lng, guessed: point.guessed } };
+      }
+      // Keep same-store/same-address pins tightly clustered around their true coordinate (~5–20m)
+      // instead of drifting diagonally across neighborhoods.
+      const angle = n * 2.399963;
+      const radius = Math.min(0.00018, 0.000045 * Math.sqrt(n));
       return {
         ...stop,
-        point: { lat: point.lat + shift, lng: point.lng + shift, guessed: point.guessed },
+        point: {
+          lat: point.lat + radius * Math.cos(angle),
+          lng: point.lng + radius * Math.sin(angle),
+          guessed: point.guessed,
+        },
       };
     });
   }, [stops]);
@@ -680,7 +703,80 @@ export default function AreaAssignmentMapInner({
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <Fit points={route?.positions?.length ? route.positions.map(([lat, lng]) => ({ lat, lng })) : points} />
-              {placedStops.slice(0, plottedCount).map((stop) => (
+              {(() => {
+                const clusters = new Map();
+                placedStops.slice(0, plottedCount).forEach((stop) => {
+                  const k = `${stop.point.lat.toFixed(3)},${stop.point.lng.toFixed(3)}`;
+                  if (!clusters.has(k)) clusters.set(k, []);
+                  clusters.get(k).push(stop);
+                });
+                return [...clusters.entries()].map(([clusterKey, group]) => {
+                  if (mode === "pickup" && group.length > 1) {
+                    const first = group[0];
+                    const assignableInCluster = group.filter(canAssign);
+                    const selectedInCluster = assignableInCluster.filter((s) => selected.has(s.id)).length;
+                    const allLocked = assignableInCluster.length === 0;
+                    return (
+                      <Marker
+                        key={`cluster-${clusterKey}`}
+                        position={[first.point.lat, first.point.lng]}
+                        icon={clusterIcon(group.length, selectedInCluster, first.color, allLocked)}
+                      >
+                        <Popup maxWidth={320}>
+                          <div style={{ minWidth: 240 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                              <strong style={{ fontSize: 13 }}>
+                                {group.length} {noun} at this location
+                              </strong>
+                              {assignableInCluster.length > 0 && (
+                                <a
+                                  style={{ fontSize: 11, fontWeight: 600 }}
+                                  onClick={() => toggleArea(assignableInCluster)}
+                                >
+                                  {selectedInCluster === assignableInCluster.length
+                                    ? "Deselect all"
+                                    : `Select ${assignableInCluster.length} ready`}
+                                </a>
+                              )}
+                            </div>
+                            {first.merchantName && (
+                              <div style={{ fontSize: 12, color: "#0891b2", fontWeight: 700, marginBottom: 4 }}>
+                                🏬 {first.merchantName}
+                              </div>
+                            )}
+                            <div style={{ maxHeight: 200, overflowY: 'auto', borderTop: '1px solid #f1f5f9', paddingTop: 4 }}>
+                              {group.map((s) => (
+                                <div
+                                  key={s.id}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                    padding: '4px 0',
+                                    borderBottom: '1px solid #f8fafc',
+                                    fontSize: 12,
+                                  }}
+                                >
+                                  <div style={{ minWidth: 0 }}>
+                                    <div style={{ fontWeight: 600 }}>{s.title}</div>
+                                    <div style={{ fontSize: 11, color: s.color || '#64748b' }}>{s.statusLabel}</div>
+                                  </div>
+                                  {onOpen && (
+                                    <a style={{ fontSize: 11, flexShrink: 0 }} onClick={() => onOpen(s.id)}>
+                                      Open &rarr;
+                                    </a>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </Popup>
+                      </Marker>
+                    );
+                  }
+                  const stop = group[0];
+                  return (
                 <Marker
                   key={stop.id}
                   position={[stop.point.lat, stop.point.lng]}
@@ -747,7 +843,9 @@ export default function AreaAssignmentMapInner({
                     )}
                   </Popup>
                 </Marker>
-              ))}
+                  );
+                });
+              })()}
               {route?.positions?.length > 1 && (
                 <Polyline positions={route.positions} pathOptions={{ color: '#0891b2', weight: 5 }} />
               )}

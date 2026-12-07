@@ -66,6 +66,7 @@ import { CreateRunModal, DeliveryRunsBoard, RunJoinPicker, useRunSuggestions } f
 import DeliveryRunDetail from "@/components/admin/delivery-runs/DeliveryRunDetail";
 import { RUN_STATUS_META } from "@/components/admin/delivery-runs/runMeta";
 import { collectAmount } from "@/lib/collectAmount";
+import { parcelTypeColor, parcelWeightKg, recommendedVehicleForParcel } from "@/utils/parcelHandling";
 
 const { Text } = Typography;
 const BRAND = "#0891B2";
@@ -749,21 +750,34 @@ export default function DeliveriesPage() {
         key: "shipment",
         render: (_, r) => {
           const s = r.shipment ?? {};
+          const w = parcelWeightKg(s);
           return (
             <Space direction="vertical" size={2}>
               <Text strong style={{ fontSize: 13 }}>
                 {s.tracking_number || `#${r.shipment_id}`}
               </Text>
-              <Tag
-                color={r.delivery_type === "transfer" ? "orange" : "green"}
-                style={{ margin: 0 }}
-              >
-                {r.delivery_type === "transfer" ? (
-                  <><SwapOutlined /> Transfer</>
-                ) : (
-                  <><EnvironmentOutlined /> Last-mile</>
+              <Space size={4} wrap>
+                <Tag
+                  color={r.delivery_type === "transfer" ? "orange" : "green"}
+                  style={{ margin: 0 }}
+                >
+                  {r.delivery_type === "transfer" ? (
+                    <><SwapOutlined /> Transfer</>
+                  ) : (
+                    <><EnvironmentOutlined /> Last-mile</>
+                  )}
+                </Tag>
+                {s.parcel_type && (
+                  <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+                    {String(s.parcel_type).replace(/_/g, " ")}
+                  </Tag>
                 )}
-              </Tag>
+                {w > 0 && (
+                  <Tag style={{ margin: 0, fontSize: 11 }}>
+                    {w} kg
+                  </Tag>
+                )}
+              </Space>
             </Space>
           );
         },
@@ -1200,13 +1214,22 @@ export default function DeliveriesPage() {
             const attempts = Number(row.attempt_no || shipment.failed_attempts || 1);
             const retriesLeft = typeof shipment.retries_left === "number" ? shipment.retries_left : Math.max(0, maxAttempts - attempts);
 
+            const parcelKg = parcelWeightKg(shipment);
+            const parcelMeta = [
+              shipment.receiver_name || "",
+              parcelKg > 0 ? `${parcelKg} kg` : null,
+              shipment.parcel_type ? String(shipment.parcel_type).replace(/_/g, " ") : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
             return {
               id: row.id,
               rawDelivery: row,
               title: shipment.tracking_number || `#${row.shipment_id}`,
               merchantName: shipment.merchant?.name || row.merchant?.name || "",
               merchantPhone: shipment.merchant?.phone || row.merchant?.phone || "",
-              subtitle: shipment.receiver_name || "",
+              subtitle: parcelMeta,
               area:
                 shipment.receiver_area ||
                 shipment.delivery_area ||
@@ -1219,6 +1242,7 @@ export default function DeliveriesPage() {
               statusLabel,
               color,
               deliveryType: row.delivery_type,
+              vehicleType: recommendedVehicleForParcel(shipment),
               riderName,
               riderRole: row.rider?.role || "",
               runNumber: isOnRun ? runNum : "",

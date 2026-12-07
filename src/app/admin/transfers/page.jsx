@@ -33,6 +33,7 @@ import {
 } from "antd";
 import {
   ReloadOutlined,
+  BarChartOutlined,
   SearchOutlined,
   SwapOutlined,
   SendOutlined,
@@ -79,6 +80,7 @@ import {
 } from "@/services/admin/transferService";
 import OpenTrManager from "@/components/admin/transfers/OpenTrManager";
 import NetworkFlowDashboard from "@/components/admin/transfers/NetworkFlowDashboard";
+import { parcelTypeColor, parcelWeightKg } from "@/utils/parcelHandling";
 
 const { Text, Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -888,6 +890,14 @@ function NextHopMasterDetail({
             <Space size={4} wrap>
               <TransferStageTag shipment={s} />
               <ServiceTypeTag value={s.hop_meta?.service_type || s.service_type} />
+              {s.parcel_type && (
+                <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+                  {String(s.parcel_type).replace(/_/g, " ")}
+                </Tag>
+              )}
+              {parcelWeightKg(s) > 0 && (
+                <Tag style={{ margin: 0, fontSize: 11 }}>{parcelWeightKg(s)} kg</Tag>
+              )}
               {s.open_tr_number ? (
                 <Tooltip title="Loaded on this open TR (not dispatched yet)">
                   <Tag color="blue" style={{ margin: 0 }}>On {s.open_tr_number}</Tag>
@@ -3193,6 +3203,14 @@ export default function TransfersPage() {
         <Space size={4} wrap>
           <TransferStageTag shipment={s} />
           <ServiceTypeTag value={s.hop_meta?.service_type || s.service_type} />
+          {s.parcel_type && (
+            <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+              {String(s.parcel_type).replace(/_/g, " ")}
+            </Tag>
+          )}
+          {parcelWeightKg(s) > 0 && (
+            <Tag style={{ margin: 0, fontSize: 11 }}>{parcelWeightKg(s)} kg</Tag>
+          )}
         </Space>
       </Space>
     ),
@@ -3956,7 +3974,19 @@ export default function TransfersPage() {
         icon={<SwapOutlined />}
         tags={<RealtimeStatusBadge connected={realtimeConnected} />}
         actions={
-          <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          <Space wrap size={6}>
+            <Link href="/admin/transfers/dashboard">
+              <Button size="small" icon={<BarChartOutlined />}>
+                Reports &amp; Flow
+              </Button>
+            </Link>
+            <Link href="/admin/transport">
+              <Button size="small" icon={<CarOutlined />}>
+                Fleet &amp; Fares
+              </Button>
+            </Link>
+            <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          </Space>
         }
       />
       <Card className="admin-card" size="small" style={{ marginBottom: 8 }} styles={{ body: { padding: 10 } }}>
@@ -3984,8 +4014,23 @@ export default function TransfersPage() {
         </Space>
       </Card>
 
-      {/* HQ summary strip: counts for the selected scope */}
-      {isHq ? (
+      {/* Summary strip: counts for the selected scope (visible to HQ, Branch Managers & Transport Managers) */}
+      <Row gutter={[8, 8]} style={{ marginBottom: 10 }}>
+        {[
+          { key: "outbound", title: "Outbound (Ready)", value: stats.outbound ?? 0, tone: "admin-kpi-tile--warning" },
+          { key: "open_trs", title: "Open TRs (Loading)", value: stats.open_trs ?? 0, tone: "admin-kpi-tile--info" },
+          { key: "in_transit", title: "In Transit", value: stats.in_transit ?? 0, tone: "admin-kpi-tile--info" },
+          { key: "inbound", title: "Incoming to Receive", value: stats.inbound ?? 0, tone: "admin-kpi-tile--warning" },
+          { key: "received", title: "Received / Completed", value: stats.received ?? 0, tone: "admin-kpi-tile--success" },
+        ].map((kpi) => (
+          <Col xs={12} sm={8} md={4} lg={4} key={kpi.key} style={{ flex: "1 1 0" }}>
+            <div className={`admin-kpi-tile ${kpi.tone}`}>
+              <Statistic title={kpi.title} value={kpi.value} />
+            </div>
+          </Col>
+        ))}
+      </Row>
+      {false && isHq ? (
         <Card size="small" style={{ marginBottom: 8, borderRadius: 10 }} styles={{ body: { padding: "8px 12px" } }}>
           <Row gutter={[16, 8]} align="middle">
             <Col xs={24} md={5}>

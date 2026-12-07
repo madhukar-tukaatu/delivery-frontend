@@ -77,6 +77,8 @@ import AreaAssignmentMap from "@/features/routing/AreaAssignmentMap";
 import PickupRunBoard, { CreatePickupRunModal } from "@/components/admin/pickup-runs/PickupRunBoard";
 import { formatMerchantLabel } from "@/lib/merchantLabel";
 import { getMerchants } from "@/services/merchant/merchantService";
+import { getShipments as fetchShipments } from "@/services/admin/shipmentService";
+import { markShipmentReturnedToMerchant } from "@/services/merchant/merchantShipmentService";
 import { usePermissions } from "@/hooks/usePermission";
 import { useAdminRealtime, RealtimeStatusBadge } from "@/hooks/useAdminRealtime";
 import { refreshMenuBadges } from "@/hooks/useMenuBadges";
@@ -393,15 +395,44 @@ function getShipments(p) {
     .map((item) => {
       if (!item) return null;
       const s = item.shipment ?? item;
+      const w = Number(s.chargeable_weight ?? s.actual_weight ?? s.weight ?? item.weight ?? 0);
       return {
         id: s.id ?? item.id ?? null,
         tracking_number: s.tracking_number ?? item.tracking_number ?? null,
         merchant_order_id:
           s.merchant_order_id ?? item.merchant_order_id ?? null,
         status: s.status ?? item.status ?? "unknown",
+        parcel_type: s.parcel_type ?? item.parcel_type ?? null,
+        service_type: s.service_type ?? item.service_type ?? null,
+        weight: Number.isFinite(w) && w > 0 ? w : 0,
+        cod_amount: Number(s.cod_amount ?? 0),
       };
     })
     .filter((s) => s && (s.id || s.tracking_number));
+}
+
+function summarizePickupParcels(shipments = []) {
+  const totalKg = shipments.reduce((sum, s) => sum + (Number(s.weight) || 0), 0);
+  const types = [...new Set(shipments.map((s) => String(s.parcel_type || "").trim()).filter(Boolean))];
+  const needsVan =
+    totalKg > 25 ||
+    shipments.length > 10 ||
+    types.some((t) => ["heavy", "bulky", "appliance", "furniture"].includes(t.toLowerCase()));
+  return {
+    totalKg: Math.round(totalKg * 10) / 10,
+    types,
+    recommendedVehicle: needsVan ? "van" : "bike",
+  };
+}
+
+function parcelTypeColor(type) {
+  const t = String(type || "").toLowerCase();
+  if (t.includes("fragile") || t.includes("glass")) return "red";
+  if (t.includes("heavy") || t.includes("bulk")) return "purple";
+  if (t.includes("doc")) return "blue";
+  if (t.includes("elec")) return "geekblue";
+  if (t.includes("food") || t.includes("perish")) return "orange";
+  return "cyan";
 }
 
 function fmtDate(value) {
@@ -559,6 +590,8 @@ export default function AdminPickupsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [storePendingReturns, setStorePendingReturns] = useState([]);
+  const [returningShipmentId, setReturningShipmentId] = useState(null);
 
   const [staff, setStaff] = useState([]);
   const [staffLoading, setStaffLoading] = useState(false);
@@ -803,6 +836,49 @@ export default function AdminPickupsPage() {
       setDetailLoading(false);
     }
   }, [detail]);
+
+  const loadStorePendingReturns = useCallback(async (merchantId) => {
+    if (!merchantId) {
+      setStorePendingReturns([]);
+      return;
+    }
+    try {
+      const res = await fetchShipments({
+        merchant_id: merchantId,
+        status: "returned_to_origin",
+        per_page: 25,
+      });
+      setStorePendingReturns(Array.isArray(res?.list) ? res.list : []);
+    } catch {
+      setStorePendingReturns([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (drawerOpen && detail?.merchant_id) {
+      loadStorePendingReturns(detail.merchant_id);
+    } else if (!drawerOpen) {
+      setStorePendingReturns([]);
+    }
+  }, [drawerOpen, detail?.merchant_id, loadStorePendingReturns]);
+
+  const handleReturnHandoverOnPickup = async (rtoShipment) => {
+    if (!rtoShipment?.id || !detail) return;
+    setReturningShipmentId(rtoShipment.id);
+    try {
+      await markShipmentReturnedToMerchant(rtoShipment.id, {
+        receiver_name: getMerchantName(detail),
+        remarks: `Handed back to store during pickup ${getRequestNumber(detail)}`,
+      });
+      message.success(`${rtoShipment.tracking_number} marked as returned to store.`);
+      loadStorePendingReturns(detail.merchant_id);
+      refreshMenuBadges();
+    } catch (err) {
+      message.error(err?.response?.data?.message || err?.message || "Could not mark returned to store.");
+    } finally {
+      setReturningShipmentId(null);
+    }
+  };
 
   const loadStaff = useCallback(async () => {
     if (!detail) return;
@@ -1487,11 +1563,20 @@ export default function AdminPickupsPage() {
             const riderName = pickup.assigned_staff?.name || pickup.assignedStaff?.name || "";
             const isAssigned = !!(pickup.assigned_to || riderName || stLower === "assigned");
             const canAssign = !isAssigned && (stLower === "requested" || stLower === "pending");
+            const pShipments = getShipments(pickup);
+            const pSummary = summarizePickupParcels(pShipments);
+            const parcelMeta = [
+              `${pickup.parcel_quantity ?? pShipments.length ?? 0} packets`,
+              pSummary.totalKg > 0 ? `${pSummary.totalKg} kg` : null,
+              pSummary.types.length ? pSummary.types.join(", ") : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
 
             return {
               id: getPickupId(pickup),
               title: getRequestNumber(pickup),
-              subtitle: `${getMerchantName(pickup)} · ${pickup.parcel_quantity ?? 0} packets`,
+              subtitle: `${getMerchantName(pickup)} · ${parcelMeta}`,
               area,
               address,
               lat,
@@ -1501,6 +1586,7 @@ export default function AdminPickupsPage() {
               color: (STATUS_META[stLower] || {}).hex || "#6B7280",
               riderName,
               riderRole: pickup.assigned_staff?.role || pickup.assignedStaff?.role || "",
+              vehicleType: pSummary.recommendedVehicle,
               canAssign,
             };
           })}
@@ -1943,7 +2029,61 @@ export default function AdminPickupsPage() {
               </SectionCard>
             ) : null}
 
+            {/* Store confirmation status */}
+            {detail && (detail.store_confirmed || ["partial", "disputed"].includes(detail.store_confirmation_status) || ["collected", "on_way_to_branch", "completed"].includes(detailStatus)) && (
+              <Alert
+                type={
+                  detail.store_confirmation_status === "disputed"
+                    ? "error"
+                    : detail.store_confirmation_status === "partial"
+                      ? "warning"
+                      : detail.store_confirmed
+                        ? "success"
+                        : "info"
+                }
+                showIcon
+                message={
+                  detail.store_confirmation_status === "disputed"
+                    ? "Store flagged a pickup discrepancy"
+                    : detail.store_confirmation_status === "partial"
+                      ? "Store confirmed partial pickup (missing parcels)"
+                      : detail.store_confirmed
+                        ? "Store confirmed picked-up shipments"
+                        : "Awaiting store confirmation"
+                }
+                description={
+                  detail.store_confirmed || ["partial", "disputed"].includes(detail.store_confirmation_status)
+                    ? [
+                        detail.store_confirmed_at ? `At ${fmtDate(detail.store_confirmed_at)}` : null,
+                        detail.store_confirmed_by_name ? `by ${detail.store_confirmed_by_name}` : null,
+                        Array.isArray(detail.store_confirmed_shipments)
+                          ? `(${detail.store_confirmed_shipments.length}/${detailShipments.length} shipment(s) confirmed)`
+                          : null,
+                        detail.store_confirmation_note ? `— ${detail.store_confirmation_note}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
+                    : "The store has not yet confirmed the picked-up shipments via callback/portal."
+                }
+              />
+            )}
+
             {/* Branch validation banner */}
+            {detailStatus === "completed" && rejectedCount > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                message={
+                  <Space size={6}>
+                    <span>Completed with Partial Parcels</span>
+                    <Tag color="orange" style={{ margin: 0, fontWeight: 700 }}>
+                      Partial ({receivedCount}/{detailShipments.length} received)
+                    </Tag>
+                  </Space>
+                }
+                description={`${receivedCount} shipment(s) received at branch and ${rejectedCount} shipment(s) failed/rejected.`}
+              />
+            )}
             {inValidation && (
               <Alert
                 type={pendingCount === 0 ? "success" : "warning"}
@@ -1990,23 +2130,91 @@ export default function AdminPickupsPage() {
               />
             ) : null}
 
+            {/* Return parcels waiting at branch for this store */}
+            {storePendingReturns.length > 0 && (
+              <SectionCard
+                icon={<InboxOutlined />}
+                title={`Return Parcels Waiting for Store (${storePendingReturns.length})`}
+              >
+                <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    These RTO/cancelled parcels are at the origin branch and can be handed back to{" "}
+                    <strong>{getMerchantName(detail)}</strong> during this pickup trip.
+                  </Text>
+                  {storePendingReturns.map((rto) => (
+                    <div
+                      key={rto.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        border: "1px solid #bae6fd",
+                        background: "#f0f9ff",
+                      }}
+                    >
+                      <Space direction="vertical" size={0}>
+                        <Text strong style={{ fontSize: 12.5 }}>
+                          {rto.tracking_number}
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: 11 }}>
+                          {rto.receiver_name || "Customer"} · {rto.return_reason || rto.remarks || "Returned to origin"}
+                        </Text>
+                      </Space>
+                      <Popconfirm
+                        title="Confirm parcel handed back to store?"
+                        description={`Marks ${rto.tracking_number} as Returned to Merchant.`}
+                        onConfirm={() => handleReturnHandoverOnPickup(rto)}
+                      >
+                        <Button
+                          size="small"
+                          type="primary"
+                          style={{ background: "#0891b2", borderColor: "#0891b2" }}
+                          loading={returningShipmentId === rto.id}
+                        >
+                          Handover on This Pickup
+                        </Button>
+                      </Popconfirm>
+                    </div>
+                  ))}
+                </Space>
+              </SectionCard>
+            )}
+
             {/* Shipments */}
             <SectionCard
               icon={<InboxOutlined />}
               title="Shipments"
               extra={
-                <Space size={6}>
-                  {inValidation ? (
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {resolvedCount}/{detailShipments.length} resolved
-                    </Text>
-                  ) : null}
-                  <Badge
-                    count={detailShipments.length}
-                    showZero
-                    style={{ background: BRAND }}
-                  />
-                </Space>
+                (() => {
+                  const sSum = summarizePickupParcels(detailShipments);
+                  return (
+                    <Space size={6} wrap>
+                      {sSum.totalKg > 0 && (
+                        <Tag color="blue" style={{ margin: 0 }}>
+                          {sSum.totalKg} kg total
+                        </Tag>
+                      )}
+                      {detailShipments.length > 0 && (
+                        <Tag color={sSum.recommendedVehicle === "van" ? "purple" : "cyan"} style={{ margin: 0 }}>
+                          {sSum.recommendedVehicle === "van" ? "Van / Pickup recommended" : "Bike suitable"}
+                        </Tag>
+                      )}
+                      {inValidation ? (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {resolvedCount}/{detailShipments.length} resolved
+                        </Text>
+                      ) : null}
+                      <Badge
+                        count={detailShipments.length}
+                        showZero
+                        style={{ background: BRAND }}
+                      />
+                    </Space>
+                  );
+                })()
               }
             >
               {detailShipments.length ? (
@@ -2056,6 +2264,23 @@ export default function AdminPickupsPage() {
                           <Text type="secondary" style={{ fontSize: 12 }}>
                             Order: {s.merchant_order_id ?? "N/A"}
                           </Text>
+                          <Space size={4} wrap style={{ marginTop: 2 }}>
+                            {s.parcel_type && (
+                              <Tag color={parcelTypeColor(s.parcel_type)} style={{ margin: 0, fontSize: 11 }}>
+                                {String(s.parcel_type).replace(/_/g, " ")}
+                              </Tag>
+                            )}
+                            {s.weight > 0 && (
+                              <Tag style={{ margin: 0, fontSize: 11 }}>
+                                {s.weight} kg
+                              </Tag>
+                            )}
+                            {s.service_type && (
+                              <Tag color="default" style={{ margin: 0, fontSize: 11 }}>
+                                {String(s.service_type).replace(/_/g, " ")}
+                              </Tag>
+                            )}
+                          </Space>
                           {sortMode ? (
                             <Tag
                               color={
