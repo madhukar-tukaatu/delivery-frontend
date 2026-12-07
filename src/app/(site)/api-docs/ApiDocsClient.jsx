@@ -207,14 +207,16 @@ function EndpointCard({
 }
 
 const NAV_ITEMS = [
-  { id: "lifecycle", label: "1. Operational Lifecycle", icon: Layers },
-  { id: "auth", label: "2. Auth & HMAC Signing", icon: KeyRound },
-  { id: "onboarding", label: "3. Vendor Onboarding", icon: Store },
-  { id: "pricing", label: "4. PDP & Checkout Pricing", icon: PackageCheck },
-  { id: "shipments", label: "5. Shipments, Cancel & Return", icon: Truck },
-  { id: "tracking", label: "6. Tracking", icon: RefreshCw },
-  { id: "webhooks", label: "7. Webhooks", icon: Webhook },
-  { id: "billing", label: "8. Free-Delivery Billing", icon: Receipt },
+  { id: "overview", label: "1. Architecture & Connection", icon: Layers },
+  { id: "implementation", label: "2. Marketplace Implementation", icon: ShieldAlert },
+  { id: "delivery-lifecycle", label: "3. Full Delivery Lifecycle", icon: Truck },
+  { id: "auth", label: "4. Auth & HMAC Signing", icon: KeyRound },
+  { id: "onboarding", label: "5. Vendor Onboarding", icon: Store },
+  { id: "pricing", label: "6. PDP & Checkout Pricing", icon: PackageCheck },
+  { id: "shipments", label: "7. Shipments, Cancel & Return", icon: Truck },
+  { id: "tracking", label: "8. Tracking", icon: RefreshCw },
+  { id: "webhooks", label: "9. Webhooks", icon: Webhook },
+  { id: "billing", label: "10. Free-Delivery Billing", icon: Receipt },
 ];
 
 export default function ApiDocsClient() {
@@ -250,74 +252,160 @@ export default function ApiDocsClient() {
 
         {/* Main Content */}
         <main className="space-y-12 lg:col-span-9">
-          {/* 1. Lifecycle */}
-          <section id="lifecycle" className="scroll-mt-24 space-y-4">
-            <h2 className="text-2xl font-bold text-slate-900">1. End-to-End Operational Lifecycle</h2>
+          {/* 1. Architecture & Connection */}
+          <section id="overview" className="scroll-mt-24 space-y-5">
+            <h2 className="text-2xl font-bold text-slate-900">
+              1. How TukaatuExpress Connects with a Multi-Vendor Marketplace
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600">
+              In a multi-vendor marketplace (like Daraz or Sastodeal), there are three distinct parties:
+              the <strong>Marketplace Platform</strong> (cart, checkout, customer payments, free-delivery promotions),
+              the <strong>Individual Vendors / Stores</strong> (inventory, pickup locations, fulfillment choice),
+              and <strong>TukaatuExpress</strong> (branches, pickup riders, linehaul transfers, delivery riders,
+              COD collection, and settlements).
+            </p>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">Layer 1</span>
+                <h3 className="mt-1 font-bold text-slate-900">Marketplace Platform</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  Registered once by TukaatuExpress. Receives <code>Public Key</code>, <code>Secret Key</code>,
+                  <code>Store Integration Token</code>, and <code>Webhook Secret</code>. Handles PDP/checkout
+                  shipping quotes, multi-store cart splitting, tracking, and free-delivery bill settlement.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Layer 2</span>
+                <h3 className="mt-1 font-bold text-slate-900">Vendors / Stores</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  Each vendor is onboarded via API using a unique <code>external_store_id</code>, KYC documents,
+                  bank details, and warehouse GPS coordinates. Once approved, each store receives its own
+                  <code>merchant_id</code>, <code>pickup_location_id</code>, and <code>Merchant API Key</code>.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-600">Layer 3</span>
+                <h3 className="mt-1 font-bold text-slate-900">TukaatuExpress Network</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  Matches each store&apos;s pickup GPS to the nearest origin branch and the customer&apos;s
+                  delivery GPS to the nearest destination branch, then dispatches riders, tracks parcels,
+                  collects COD, and pushes real-time webhooks.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Marketplace System Implementation */}
+          <section id="implementation" className="scroll-mt-24 space-y-5">
+            <h2 className="text-2xl font-bold text-slate-900">
+              2. What You Must Implement in Your Marketplace System
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2">
+                <h3 className="font-bold text-slate-900">A. Database Schema Additions</h3>
+                <p className="text-xs text-slate-600"><strong>1. <code>stores</code> / <code>vendors</code> table:</strong></p>
+                <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
+                  <li><code>tukaatu_external_store_id</code> (string, unique — e.g. <code>STORE-9001</code>)</li>
+                  <li><code>tukaatu_application_number</code>, <code>tukaatu_onboarding_status</code> (<code>pending|approved|rejected</code>)</li>
+                  <li><code>tukaatu_merchant_id</code>, <code>tukaatu_pickup_location_id</code></li>
+                  <li><code>tukaatu_merchant_api_key</code> (encrypted)</li>
+                </ul>
+                <p className="pt-2 text-xs text-slate-600"><strong>2. <code>sub_orders</code> table (per store):</strong></p>
+                <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
+                  <li><code>fulfillment_method</code> (<code>tukaatu_express</code> | <code>self_delivery</code>)</li>
+                  <li><code>tukaatu_checkout_quote_number</code>, <code>delivery_fee</code></li>
+                  <li><code>tukaatu_tracking_number</code>, <code>tukaatu_status</code></li>
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2">
+                <h3 className="font-bold text-slate-900">B. Core Workflows to Build</h3>
+                <ul className="list-disc pl-5 text-xs text-slate-600 space-y-2">
+                  <li>
+                    <strong>PDP Shipping Estimator:</strong> When location services are enabled (or user picks a city/area),
+                    call <code>POST /api/v1/pricing/check</code> with the store&apos;s pickup lat/lng and customer&apos;s
+                    delivery lat/lng.
+                  </li>
+                  <li>
+                    <strong>Multi-Store & Multi-Item Cart Grouping:</strong> Group cart items by <code>external_store_id</code>.
+                    Multiple items from the same store are combined into one store entry under <code>stores[]</code> and
+                    quoted in a single <code>POST /api/v1/marketplace/pricing/checkout-quotes</code> call.
+                  </li>
+                  <li>
+                    <strong>Store Fulfillment Switch:</strong> In the Store Dashboard, let the vendor choose
+                    <strong> Assign to TukaatuExpress</strong> (calls <code>POST /api/v1/gateway/shipments</code>) or
+                    <strong> Self-Delivery</strong> (no shipment created in TukaatuExpress).
+                  </li>
+                  <li>
+                    <strong>Webhook Receiver:</strong> Expose a <code>POST</code> endpoint that verifies the webhook
+                    signature, updates <code>sub_orders.tukaatu_status</code>, and returns <code>200 OK</code>.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Full Delivery Lifecycle */}
+          <section id="delivery-lifecycle" className="scroll-mt-24 space-y-5">
+            <h2 className="text-2xl font-bold text-slate-900">
+              3. Full Delivery Lifecycle Process (State-by-State)
+            </h2>
             <p className="text-sm text-slate-600">
-              TukaatuExpress separates <strong>Marketplace-level</strong> integration (pricing, tracking,
-              billing) from <strong>Store/Vendor-level</strong> operations (onboarding, shipment creation,
-              cancellations, returns, and webhooks).
+              Once a store assigns a sub-order to TukaatuExpress, the parcel moves through the following operational states:
             </p>
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Phase</th>
-                    <th className="px-4 py-3 font-semibold">Actor</th>
-                    <th className="px-4 py-3 font-semibold">Process & Endpoint</th>
+                    <th className="px-4 py-3 font-semibold">Stage</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">What Happens</th>
+                    <th className="px-4 py-3 font-semibold">Allowed Actions / Webhook</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">1. Registration</td>
-                    <td className="px-4 py-3 text-slate-600">TukaatuExpress</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Registers marketplace and shares <code>Public Key</code>, <code>Secret Key</code>,
-                      <code>Store Integration Token</code>, and <code>Webhook Secret</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">1. Order Booked</td>
+                    <td className="px-4 py-3 font-mono text-indigo-700">booked / awaiting_pickup</td>
+                    <td className="px-4 py-3 text-slate-600">Store calls <code>POST /v1/gateway/shipments</code>. TukaatuExpress assigns origin branch & generates tracking number.</td>
+                    <td className="px-4 py-3 text-slate-600">Store can <strong>Cancel</strong> via <code>/cancel</code>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">2. Vendor Onboarding</td>
-                    <td className="px-4 py-3 text-slate-600">Marketplace → Express</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Submits each store via <code>POST /v1/store-integrations/applications/{'{applicationNumber}'}/submit</code>.
-                      Approved stores receive <code>merchant_id</code>, <code>pickup_location_id</code>, and <code>Merchant API Key</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">2. Pickup Assigned</td>
+                    <td className="px-4 py-3 font-mono text-indigo-700">pickup_assigned</td>
+                    <td className="px-4 py-3 text-slate-600">Origin branch dispatches a pickup rider to the store&apos;s warehouse.</td>
+                    <td className="px-4 py-3 text-slate-600">Webhook: <code>pickup.assigned</code>. Store can still <strong>Cancel</strong>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">3. PDP Rate Check</td>
-                    <td className="px-4 py-3 text-slate-600">Marketplace PDP</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Uses store pickup coordinates + customer location (if enabled) on <code>POST /v1/pricing/check</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">3. Pickup Scan / Missing</td>
+                    <td className="px-4 py-3 font-mono text-indigo-700">picked_up</td>
+                    <td className="px-4 py-3 text-slate-600">Rider collects parcel at store. If parcel is not ready/missing, rider detaches it from the run.</td>
+                    <td className="px-4 py-3 text-slate-600">Webhooks: <code>pickup.shipment_collected</code> or <code>pickup.shipment_detached</code>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">4. Multi-Store Checkout</td>
-                    <td className="px-4 py-3 text-slate-600">Marketplace Cart</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Groups items by <code>external_store_id</code> (up to 50 stores) and calls <code>POST /v1/marketplace/pricing/checkout-quotes</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">4. Branch & Linehaul</td>
+                    <td className="px-4 py-3 font-mono text-indigo-700">in_transit</td>
+                    <td className="px-4 py-3 text-slate-600">Origin branch receives parcel and dispatches it via linehaul to the destination branch.</td>
+                    <td className="px-4 py-3 text-slate-600">Webhook: <code>shipment.in_transit</code>. Cancel blocked; use <code>/initiate-return</code>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">5. Store Fulfillment</td>
-                    <td className="px-4 py-3 text-slate-600">Store Dashboard</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Store either assigns to TukaatuExpress (<code>POST /v1/gateway/shipments</code>) or delivers via <strong>Self-Delivery</strong>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">5. Final Mile Delivery</td>
+                    <td className="px-4 py-3 font-mono text-indigo-700">out_for_delivery</td>
+                    <td className="px-4 py-3 text-slate-600">Destination branch assigns delivery rider to customer address.</td>
+                    <td className="px-4 py-3 text-slate-600">Webhook: <code>shipment.out_for_delivery</code>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">6. Cancel / Return</td>
-                    <td className="px-4 py-3 text-slate-600">Store → Express</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Before pickup: <code>/cancel</code>. After pickup/dispatch: <code>/initiate-return</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">6. Delivered / Failed</td>
+                    <td className="px-4 py-3 font-mono text-emerald-700">delivered / failed</td>
+                    <td className="px-4 py-3 text-slate-600">Customer receives parcel & pays COD (if <code>pod</code>), or attempt fails.</td>
+                    <td className="px-4 py-3 text-slate-600">Webhooks: <code>shipment.delivered</code> or <code>shipment.failed</code>.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-semibold text-slate-900">7. Billing</td>
-                    <td className="px-4 py-3 text-slate-600">Marketplace ↔ Express</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      Free-delivery bills reconciled via <code>/v1/marketplace/billing/*</code>.
-                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">7. Return & Settlement</td>
+                    <td className="px-4 py-3 font-mono text-amber-700">return_initiated → returned</td>
+                    <td className="px-4 py-3 text-slate-600">If cancelled after pickup or refused by customer, parcel returns to origin/store. COD is settled to store; free-delivery bills are settled by marketplace.</td>
+                    <td className="px-4 py-3 text-slate-600">Endpoint: <code>/initiate-return</code> & <code>/v1/marketplace/billing/*</code>.</td>
                   </tr>
                 </tbody>
               </table>
@@ -326,7 +414,7 @@ export default function ApiDocsClient() {
 
           {/* 2. Auth */}
           <section id="auth" className="scroll-mt-24 space-y-4">
-            <h2 className="text-2xl font-bold text-slate-900">2. Authentication & HMAC-SHA256 Signing</h2>
+            <h2 className="text-2xl font-bold text-slate-900">4. Authentication & HMAC-SHA256 Signing</h2>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="font-bold text-slate-900">Marketplace API Key (`marketplace.api-key`)</h3>
@@ -374,7 +462,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 3. Vendor Onboarding */}
           <section id="onboarding" className="scroll-mt-24 space-y-6">
-            <h2 className="text-2xl font-bold text-slate-900">3. Vendor (Store) Onboarding & Change Requests</h2>
+            <h2 className="text-2xl font-bold text-slate-900">5. Vendor (Store) Onboarding & Change Requests</h2>
 
             <EndpointCard
               id="ep-onboard-submit"
@@ -537,7 +625,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 4. Pricing */}
           <section id="pricing" className="scroll-mt-24 space-y-6">
-            <h2 className="text-2xl font-bold text-slate-900">4. Pricing Endpoints (PDP & Multi-Store Checkout)</h2>
+            <h2 className="text-2xl font-bold text-slate-900">6. Pricing Endpoints (PDP & Multi-Store Checkout)</h2>
 
             <EndpointCard
               id="ep-pdp-check"
@@ -656,7 +744,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 5. Shipments, Cancel & Return */}
           <section id="shipments" className="scroll-mt-24 space-y-6">
-            <h2 className="text-2xl font-bold text-slate-900">5. Shipments, Cancellations & Returns (Gateway)</h2>
+            <h2 className="text-2xl font-bold text-slate-900">7. Shipments, Cancellations & Returns (Gateway)</h2>
 
             <EndpointCard
               id="ep-gateway-create"
@@ -763,7 +851,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 6. Tracking */}
           <section id="tracking" className="scroll-mt-24 space-y-4">
-            <h2 className="text-2xl font-bold text-slate-900">6. Tracking Endpoints</h2>
+            <h2 className="text-2xl font-bold text-slate-900">8. Tracking Endpoints</h2>
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm text-sm text-slate-700 space-y-2">
               <p><strong>Marketplace Tracking</strong> (<code>marketplace.api-key:tracking</code>, <code>60/min</code>):</p>
               <ul className="list-disc pl-5 space-y-1 font-mono text-xs">
@@ -777,7 +865,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 7. Webhooks */}
           <section id="webhooks" className="scroll-mt-24 space-y-6">
-            <h2 className="text-2xl font-bold text-slate-900">7. Webhooks</h2>
+            <h2 className="text-2xl font-bold text-slate-900">9. Webhooks</h2>
             <EndpointCard
               id="ep-webhooks"
               method="POST"
@@ -824,7 +912,7 @@ function signTukaatuRequest(secretKey, rawBody = "") {
 
           {/* 8. Billing */}
           <section id="billing" className="scroll-mt-24 space-y-6">
-            <h2 className="text-2xl font-bold text-slate-900">8. Marketplace Free-Delivery Billing</h2>
+            <h2 className="text-2xl font-bold text-slate-900">10. Marketplace Free-Delivery Billing</h2>
             <EndpointCard
               id="ep-billing-notice"
               method="POST"
