@@ -762,17 +762,40 @@ function signTukaatuRequest(secretKey, rawBody = "") {
                 { name: "receiver_email / delivery_city / delivery_area", type: "string", required: false, notes: "Optional customer metadata" },
               ]}
               requestExample={`{
-  "merchant_order_id": "ORD-2026-99881",
-  "pickup_location_id": 14,
-  "receiver_name": "Sita Gurung",
-  "receiver_phone": "9801112233",
-  "delivery_address": "Lakeside, Ward 6, Pokhara",
-  "delivery_city": "Pokhara",
-  "delivery_lat": 28.2096,
-  "delivery_lng": 83.9595,
+  "merchant_order_id": "STORE-ORDER-1055",
   "service_type": "standard",
-  "payment_type": "pod",
-  "pod_amount": 2500
+  "pickup_location_id": 14,
+  "receiver_name": "Ram Sharma",
+  "receiver_phone": "9800000000",
+  "receiver_email": "ram@example.com",
+  "delivery_address": "New Baneshwor, Kathmandu",
+  "delivery_city": "Kathmandu",
+  "delivery_area": "New Baneshwor",
+  "delivery_lat": 27.6900,
+  "delivery_lng": 85.3420,
+  "payment_type": "cod",
+  "delivery_charge_paid_by": "customer",
+  "self_drop": false,
+  "special_instructions": "Call before delivery",
+  "remarks": "Online store order",
+  "packet": {
+    "parcel_type": "parcel",
+    "description": "Clothing items",
+    "quantity": 1,
+    "weight": 1.5,
+    "declared_value": 2500,
+    "fragile": false,
+    "products": [
+      {
+        "product_id": "SKU-1001",
+        "name": "T-Shirt",
+        "quantity": 2,
+        "unit_price": 1250,
+        "unit_weight": 0.75,
+        "parcel_type": "parcel"
+      }
+    ]
+  }
 }`}
               happyStates={[
                 {
