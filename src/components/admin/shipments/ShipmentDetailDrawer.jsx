@@ -46,6 +46,7 @@ import {
   ArrowRightOutlined,
   EditOutlined,
   DeleteOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 
 import ShipmentWorkflowActions from "@/features/workflow/components/ShipmentWorkflowActions";
@@ -70,6 +71,7 @@ import {
   receiveCurrentRouteStep,
   receiveOriginSubBranch,
 } from "@/services/workflowService";
+import { reconcileShipment } from "@/services/admin/workflowService";
 import { normalizeShipmentDetailResponse } from "@/services/merchantShipmentService";
 import { collectAmount } from "@/lib/collectAmount";
 import {
@@ -1955,6 +1957,26 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
               aria-label="Update location"
             >
               <AimOutlined />
+            </button>
+          </Tooltip>
+        ) : null}
+        {(can("shipments.edit") || can("shipments.update")) &&
+        !isTerminal &&
+        shipment ? (
+          <Tooltip title="Reconcile route, charge & POD">
+            <button
+              type="button"
+              className={styles.iconBtn}
+              disabled={actionLoading}
+              onClick={() =>
+                runAction(
+                  () => reconcileShipment(shipment.id),
+                  "Shipment route, delivery charge, and POD reconciled.",
+                )
+              }
+              aria-label="Reconcile shipment"
+            >
+              <SyncOutlined spin={actionLoading} />
             </button>
           </Tooltip>
         ) : null}
