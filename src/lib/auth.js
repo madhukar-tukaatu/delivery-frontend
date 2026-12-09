@@ -1,6 +1,18 @@
 export function saveAuth(token, user) {
   localStorage.setItem("token", token);
   localStorage.setItem("user", JSON.stringify(user));
+
+  if (Array.isArray(user?.permissions)) {
+    localStorage.setItem("permissions", JSON.stringify(user.permissions));
+  } else {
+    localStorage.removeItem("permissions");
+  }
+
+  if (Array.isArray(user?.menus)) {
+    localStorage.setItem("menus", JSON.stringify(user.menus));
+  } else {
+    localStorage.removeItem("menus");
+  }
 }
 export function getUser() {
   if (typeof window === "undefined") return null;
@@ -17,6 +29,8 @@ export function getToken() {
 export function clearAuth() {
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  localStorage.removeItem("permissions");
+  localStorage.removeItem("menus");
 }
 // export function hasPermission(permission) {
 //   const user = getUser();

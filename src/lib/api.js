@@ -30,7 +30,10 @@ api.interceptors.response.use(
       if (status === 401) {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
-        if (window.location.pathname !== "/login") {
+        localStorage.removeItem("permissions");
+        localStorage.removeItem("menus");
+        const pathname = window.location.pathname;
+        if (pathname !== "/login" && pathname !== "/super-admin-login") {
           window.location.href = "/login";
         }
       } else if (status === 403) {
