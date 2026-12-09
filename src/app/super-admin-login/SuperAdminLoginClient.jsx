@@ -4,30 +4,22 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Alert,
   Button,
   Form,
   Image,
   Input,
-  Space,
   Spin,
-  Typography,
   message,
 } from "antd";
 import {
   KeyOutlined,
   LoginOutlined,
   MailOutlined,
-  ReloadOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import "../auth-pages.css";
 import api from "@/lib/api";
 import { getToken, getUser, routeForRole, saveAuth } from "@/lib/auth";
-
-const { Text } = Typography;
-
-const RESEND_COOLDOWN_SECONDS = 60;
 
 function unwrapResponse(response) {
   const body = response?.data ?? {};
@@ -67,10 +59,7 @@ export default function SuperAdminLoginClient() {
   const searchParams = useSearchParams();
 
   const [checking, setChecking] = useState(true);
-  const [step, setStep] = useState("request");
-  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
 
   const requestedRedirect = getSafeRedirect(searchParams.get("redirect"));
 
@@ -88,57 +77,12 @@ export default function SuperAdminLoginClient() {
     setChecking(false);
   }, [router, requestedRedirect]);
 
-  useEffect(() => {
-    if (resendCooldown <= 0) {
-      return undefined;
-    }
-
-    const timer = setTimeout(() => {
-      setResendCooldown((prev) => Math.max(0, prev - 1));
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
-
-  async function requestVerificationCode(targetEmail) {
-    const normalizedEmail = targetEmail.trim().toLowerCase();
-
+  async function handleSubmit(values) {
     try {
       setLoading(true);
-      const response = await api.post("/auth/super-admin/request-code", {
-        email: normalizedEmail,
-      });
-      const result = unwrapResponse(response);
-
-      setEmail(normalizedEmail);
-      setStep("verify");
-      setResendCooldown(RESEND_COOLDOWN_SECONDS);
-      message.success(
-        result.message ||
-          "Verification code sent if an active super admin account matches."
-      );
-    } catch (error) {
-      message.error(
-        getApiErrorMessage(
-          error,
-          "Could not send verification code. Please try again."
-        )
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleRequestSubmit(values) {
-    await requestVerificationCode(values.email);
-  }
-
-  async function handleVerifySubmit(values) {
-    try {
-      setLoading(true);
-      const response = await api.post("/auth/super-admin/verify-code", {
-        email,
-        code: values.code.trim(),
+      const response = await api.post("/auth/super-admin/verify-pin", {
+        email: values.email.trim().toLowerCase(),
+        pin: values.pin.trim(),
       });
 
       const result = unwrapResponse(response);
@@ -161,7 +105,7 @@ export default function SuperAdminLoginClient() {
       message.error(
         getApiErrorMessage(
           error,
-          "Verification failed. Check the code and try again."
+          "Verification failed. Check your email and PIN and try again."
         )
       );
     } finally {
@@ -199,12 +143,12 @@ export default function SuperAdminLoginClient() {
         <h1>
           Super Admin
           <br />
-          <span>Verified Access.</span>
+          <span>PIN Verification.</span>
         </h1>
         <p>
-          Dedicated identity verification for system administrators. Enter your
-          registered super admin email and confirm the one-time verification code
-          sent to your inbox.
+          Dedicated verification portal for system administrators. Enter your
+          registered super admin email and verification PIN to access the admin
+          panel.
         </p>
         <div className="auth-story-image">
           <img
@@ -215,7 +159,7 @@ export default function SuperAdminLoginClient() {
           />
         </div>
         <div className="auth-trust">
-          <SafetyCertificateOutlined /> One-time code verification{" "}
+          <SafetyCertificateOutlined /> PIN verification{" "}
           <span>Super Admin Only</span>
         </div>
       </section>
@@ -227,154 +171,79 @@ export default function SuperAdminLoginClient() {
 
         <div className="auth-form-card">
           <p className="auth-eyebrow">Super Admin Verification</p>
-          <h2>
-            {step === "request"
-              ? "Verify your admin identity."
-              : "Enter verification code."}
-          </h2>
+          <h2>Verify your admin identity.</h2>
           <p className="auth-description">
-            {step === "request"
-              ? "Enter your super administrator email address to receive a 6-digit one-time verification code."
-              : `Enter the 6-digit verification code sent to ${email}.`}
+            Enter your super administrator email and verification PIN.
           </p>
 
-          {step === "request" ? (
-            <Form layout="vertical" size="large" onFinish={handleRequestSubmit} requiredMark={false}>
-              <Form.Item
-                name="email"
-                label="Super Admin Email"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: "Enter your super admin email address.",
-                  },
-                  {
-                    type: "email",
-                    message: "Enter a valid email address.",
-                  },
-                ]}
-              >
-                <Input
-                  prefix={<MailOutlined />}
-                  placeholder="superadmin@example.com"
-                  autoComplete="email"
-                  disabled={loading}
-                />
-              </Form.Item>
-
-              <Button
-                block
-                type="primary"
-                htmlType="submit"
-                icon={<SafetyCertificateOutlined />}
-                loading={loading}
-                style={{
-                  height: 48,
-                  borderRadius: 10,
-                  fontWeight: 700,
-                  marginTop: 4,
-                }}
-              >
-                Send Verification Code
-              </Button>
-            </Form>
-          ) : (
-            <>
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 20 }}
-                message="Code expires in 10 minutes"
-                description={
-                  <Text type="secondary">
-                    Only active super administrator accounts are permitted to sign
-                    in through this verification portal.
-                  </Text>
-                }
+          <Form
+            layout="vertical"
+            size="large"
+            onFinish={handleSubmit}
+            requiredMark={false}
+          >
+            <Form.Item
+              name="email"
+              label="Super Admin Email"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: "Enter your super admin email address.",
+                },
+                {
+                  type: "email",
+                  message: "Enter a valid email address.",
+                },
+              ]}
+            >
+              <Input
+                prefix={<MailOutlined />}
+                placeholder="superadmin@example.com"
+                autoComplete="email"
+                disabled={loading}
               />
+            </Form.Item>
 
-              <Form
-                layout="vertical"
-                size="large"
-                onFinish={handleVerifySubmit}
-                requiredMark={false}
-              >
-                <Form.Item
-                  name="code"
-                  label="6-Digit Verification Code"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Enter the 6-digit verification code.",
-                    },
-                    {
-                      pattern: /^\d{6}$/,
-                      message: "Verification code must be exactly 6 digits.",
-                    },
-                  ]}
-                >
-                  <Input
-                    prefix={<KeyOutlined />}
-                    placeholder="000000"
-                    maxLength={6}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    disabled={loading}
-                  />
-                </Form.Item>
+            <Form.Item
+              name="pin"
+              label="Verification PIN"
+              rules={[
+                {
+                  required: true,
+                  message: "Enter your verification PIN.",
+                },
+              ]}
+            >
+              <Input.Password
+                prefix={<KeyOutlined />}
+                placeholder="Enter verification PIN"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                disabled={loading}
+              />
+            </Form.Item>
 
-                <Button
-                  block
-                  type="primary"
-                  htmlType="submit"
-                  icon={<LoginOutlined />}
-                  loading={loading}
-                  style={{
-                    height: 48,
-                    borderRadius: 10,
-                    fontWeight: 700,
-                    marginTop: 4,
-                  }}
-                >
-                  Verify &amp; Enter Admin Panel
-                </Button>
-              </Form>
-
-              <Space
-                style={{
-                  width: "100%",
-                  justifyContent: "space-between",
-                  marginTop: 16,
-                }}
-              >
-                <Button
-                  type="link"
-                  style={{ padding: 0 }}
-                  icon={<ReloadOutlined />}
-                  disabled={loading || resendCooldown > 0}
-                  onClick={() => requestVerificationCode(email)}
-                >
-                  {resendCooldown > 0
-                    ? `Resend code (${resendCooldown}s)`
-                    : "Resend verification code"}
-                </Button>
-
-                <Button
-                  type="link"
-                  style={{ padding: 0 }}
-                  disabled={loading}
-                  onClick={() => setStep("request")}
-                >
-                  Use another email
-                </Button>
-              </Space>
-            </>
-          )}
+            <Button
+              block
+              type="primary"
+              htmlType="submit"
+              icon={<LoginOutlined />}
+              loading={loading}
+              style={{
+                height: 48,
+                borderRadius: 10,
+                fontWeight: 700,
+                marginTop: 4,
+              }}
+            >
+              Verify &amp; Enter Admin Panel
+            </Button>
+          </Form>
 
           <p className="auth-footnote">
             This portal is restricted to verified super administrators. Failed
-            verification attempts are rate-limited and logged.
+            verification attempts are rate-limited.
           </p>
         </div>
 
