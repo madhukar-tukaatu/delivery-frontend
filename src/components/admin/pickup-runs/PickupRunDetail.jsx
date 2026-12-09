@@ -210,6 +210,8 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
           merchant_name: item.merchant?.business_name || item.merchant?.name || item.pickup_name,
           pickup_area: item.pickup_area || item.area,
           stop_status: item.status,
+          store_confirmed: Boolean(item.store_confirmed),
+          store_confirmation_status: item.store_confirmation_status || null,
         });
       });
     });
@@ -220,6 +222,19 @@ export default function PickupRunDetail({ runId, branchId = null, onBack = null,
     return allShipments.filter(
       (s) => s.status === "received_at_origin" || s.pivot_status === "received"
     ).length;
+  }, [allShipments]);
+
+  const isStoreConfirmed = (obj) =>
+    Boolean(obj?.store_confirmed) ||
+    ["confirmed", "partial"].includes(obj?.store_confirmation_status);
+
+  const hasUnconfirmedPending = useMemo(() => {
+    return allShipments.some(
+      (s) =>
+        s.status !== "received_at_origin" &&
+        s.pivot_status !== "received" &&
+        !isStoreConfirmed(s)
+    );
   }, [allShipments]);
 
   const pendingReceiveCount = Math.max(0, allShipments.length - receivedShipments);

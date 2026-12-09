@@ -19,6 +19,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Row,
   Segmented,
   Select,
@@ -1265,6 +1266,9 @@ export default function AdminPickupsPage() {
   // at the branch). Staff verifies each shipment. "collected" is included so
   // the branch is never stuck when the rider forgot to press "start transit".
   const inValidation = ["on_way_to_branch", "collected"].includes(detailStatus);
+  const isStoreConfirmedForValidation =
+    Boolean(detail?.store_confirmed) ||
+    ["confirmed", "partial"].includes(detail?.store_confirmation_status);
   // A shipment is "received" once the branch has accepted it - including after it
   // has been auto-sorted for delivery or transfer.
   const RECEIVED_STATUSES = [
@@ -2039,7 +2043,7 @@ export default function AdminPickupsPage() {
                       ? "warning"
                       : detail.store_confirmed
                         ? "success"
-                        : "info"
+                        : "warning"
                 }
                 showIcon
                 message={
@@ -2049,7 +2053,7 @@ export default function AdminPickupsPage() {
                       ? "Store confirmed partial pickup (missing parcels)"
                       : detail.store_confirmed
                         ? "Store confirmed picked-up shipments"
-                        : "Awaiting store confirmation"
+                        : "The store has not confirmed the collection"
                 }
                 description={
                   detail.store_confirmed || ["partial", "disputed"].includes(detail.store_confirmation_status)
@@ -2063,7 +2067,7 @@ export default function AdminPickupsPage() {
                       ]
                         .filter(Boolean)
                         .join(" ")
-                    : "The store has not yet confirmed the picked-up shipments via callback/portal."
+                    : "The store has not confirmed the collection. Branch validation is restricted until the store confirms via callback/portal."
                 }
               />
             )}

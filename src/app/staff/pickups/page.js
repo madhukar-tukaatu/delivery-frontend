@@ -623,19 +623,33 @@ export default function StaffPickupsPage() {
                 </Button>
               )}
 
-              {status === "collected" && (
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<CarOutlined />}
-                  loading={busy}
-                  onClick={() =>
-                    run(record.id, () => staffStartTransit(record.id))
-                  }
-                >
-                  Start Transit
-                </Button>
-              )}
+              {status === "collected" && (() => {
+                const storeConfirmed =
+                  Boolean(record?.store_confirmed) ||
+                  ["confirmed", "partial"].includes(record?.store_confirmation_status);
+                return (
+                  <Tooltip
+                    title={
+                      !storeConfirmed
+                        ? "The store has not confirmed the collection"
+                        : undefined
+                    }
+                  >
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<CarOutlined />}
+                      loading={busy}
+                      disabled={!storeConfirmed}
+                      onClick={() =>
+                        run(record.id, () => staffStartTransit(record.id))
+                      }
+                    >
+                      Start Transit
+                    </Button>
+                  </Tooltip>
+                );
+              })()}
 
               <Button
                 size="small"
@@ -1067,18 +1081,32 @@ export default function StaffPickupsPage() {
                 )}
 
                 {(selectedStatus === "collected" ||
-                  (selectedStatus === "arrived" && pendingSelectedShipments.length === 0 && selectedShipments.length > 0)) && (
-                  <Button
-                    type="primary"
-                    icon={<CarOutlined />}
-                    loading={actionLoading === selectedPickup.id}
-                    onClick={() =>
-                      run(selectedPickup.id, () => staffStartTransit(selectedPickup.id))
-                    }
-                  >
-                    Start Transit to Branch
-                  </Button>
-                )}
+                  (selectedStatus === "arrived" && pendingSelectedShipments.length === 0 && selectedShipments.length > 0)) && (() => {
+                  const storeConfirmed =
+                    Boolean(selectedPickup?.store_confirmed) ||
+                    ["confirmed", "partial"].includes(selectedPickup?.store_confirmation_status);
+                  return (
+                    <Tooltip
+                      title={
+                        !storeConfirmed
+                          ? "The store has not confirmed the collection"
+                          : undefined
+                      }
+                    >
+                      <Button
+                        type="primary"
+                        icon={<CarOutlined />}
+                        loading={actionLoading === selectedPickup.id}
+                        disabled={!storeConfirmed}
+                        onClick={() =>
+                          run(selectedPickup.id, () => staffStartTransit(selectedPickup.id))
+                        }
+                      >
+                        Start Transit to Branch
+                      </Button>
+                    </Tooltip>
+                  );
+                })()}
 
                 {["assigned", "accepted", "started", "arrived"].includes(selectedStatus) && (
                   <Button
