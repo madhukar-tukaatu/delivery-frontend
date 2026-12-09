@@ -257,16 +257,30 @@ export default function StaffPickupDetailPage() {
               </Button>
             )}
 
-            {allCollected && (
-              <Button
-                type="primary"
-                icon={<CarOutlined />}
-                loading={actionLoading}
-                onClick={() => run(() => staffStartTransit(pickup.id), "Transit to branch started.")}
-              >
-                Close Collection & Start Transit
-              </Button>
-            )}
+            {allCollected && (() => {
+              const storeConfirmed =
+                Boolean(pickup?.store_confirmed) ||
+                ["confirmed", "partial"].includes(pickup?.store_confirmation_status);
+              return (
+                <Tooltip
+                  title={
+                    !storeConfirmed
+                      ? "The store has not confirmed the collection"
+                      : undefined
+                  }
+                >
+                  <Button
+                    type="primary"
+                    icon={<CarOutlined />}
+                    loading={actionLoading}
+                    disabled={!storeConfirmed}
+                    onClick={() => run(() => staffStartTransit(pickup.id), "Transit to branch started.")}
+                  >
+                    Close Collection & Start Transit
+                  </Button>
+                </Tooltip>
+              );
+            })()}
 
             {canCancel && (
               <Button
