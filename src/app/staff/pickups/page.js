@@ -20,7 +20,7 @@ import {
   Space,
   Table,
   Tag,
-  ToolTip,
+  Tooltip,
   Typography,
   message,
 } from "antd";
