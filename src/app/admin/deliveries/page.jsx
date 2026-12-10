@@ -625,7 +625,7 @@ export default function DeliveriesPage() {
   const handleRetry = (delivery) => {
     const s = delivery.shipment || {};
     const maxAttempts = Number(s.max_delivery_attempts || 3);
-    const attempts = Number(delivery.attempt_no || s.failed_attempts || 1);
+    const attempts = Number(s.failed_attempts ?? 0);
     const retriesLeft = Math.max(0, maxAttempts - attempts);
     const targetId = delivery.id || delivery.rawDelivery?.id || s.id;
     let note = "";
