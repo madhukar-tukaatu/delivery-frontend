@@ -433,6 +433,7 @@ function StaffDeliveriesContent() {
   const [paymentSessionRetry, setPaymentSessionRetry] = useState(0);
   const [busyAction, setBusyAction] = useState("");
   const [form] = Form.useForm();
+  const watchedFailedReason = Form.useWatch("reason", form);
   const [paymentForm] = Form.useForm();
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const checkoutLink = paymentCheckoutLink(paymentSession);
@@ -2254,7 +2255,7 @@ function StaffDeliveriesContent() {
             { label: "⏱️ Insufficient Time", reason: "Insufficient Time: Could not complete delivery within shift; returning to warehouse for reassignment" },
           ];
 
-          const selectedReason = (Form.useWatch("reason", form) || "").toLowerCase();
+          const selectedReason = (watchedFailedReason || "").toLowerCase();
           const isInsufficientTime = selectedReason.includes("insufficient time") || selectedReason.includes("time limit");
           const retriesRemainingNow = Math.max(0, maxAttempts - Number(failedRow?.shipment?.failed_attempts || 0));
 
