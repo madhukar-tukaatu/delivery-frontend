@@ -2251,7 +2251,12 @@ function StaffDeliveriesContent() {
             { label: "📍 Address Incomplete", reason: "Incomplete Address: Cannot locate delivery address with provided details" },
             { label: "🚫 Customer Refused", reason: "Customer Refused: Customer rejected order at delivery" },
             { label: "💵 Cash Not Ready", reason: "Cash Not Ready: Customer does not have COD cash ready today" },
+            { label: "⏱️ Insufficient Time", reason: "Insufficient Time: Could not complete delivery within shift; returning to warehouse for reassignment" },
           ];
+
+          const selectedReason = (Form.useWatch("reason", form) || "").toLowerCase();
+          const isInsufficientTime = selectedReason.includes("insufficient time") || selectedReason.includes("time limit");
+          const retriesRemainingNow = Math.max(0, maxAttempts - Number(failedRow?.shipment?.failed_attempts || 0));
 
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -2304,7 +2309,13 @@ function StaffDeliveriesContent() {
                 </Form.Item>
               </Form>
 
-              {retriesAfter === 0 ? (
+              {isInsufficientTime ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message={`Operational carry-over: parcel returns to warehouse for reassignment with no retry deducted (${retriesRemainingNow} ${retriesRemainingNow === 1 ? "retry" : "retries"} remaining).`}
+                />
+              ) : retriesAfter === 0 ? (
                 <Alert
                   type="warning"
                   showIcon
