@@ -12,7 +12,7 @@ import {
   RollbackOutlined,
   ShoppingOutlined,
 } from "@ant-design/icons";
-import api from "@/services/apiClient";
+import api from "@/lib/api";
 import AreaAssignmentMap from "@/features/routing/AreaAssignmentMap";
 
 const { Title, Text } = Typography;
