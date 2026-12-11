@@ -28,7 +28,9 @@ import {
   StopOutlined,
   SendOutlined,
   UnorderedListOutlined,
+  EnvironmentOutlined,
 } from "@ant-design/icons";
+import AreaAssignmentMap from "@/features/routing/AreaAssignmentMap";
 import AdminPageHeader from "@/components/admin/ui/AdminPageHeader";
 import StatCard, { StatCardGrid } from "@/components/admin/ui/StatCard";
 import ReturnRunBoard from "@/components/admin/return-runs/ReturnRunBoard";
@@ -533,11 +535,12 @@ export default function AdminReturnsPage() {
               value={viewMode}
               onChange={setViewMode}
               options={[
+                { label: <Space size={4}><EnvironmentOutlined /><span>Routing Map</span></Space>, value: "map" },
                 { label: <Space size={4}><UnorderedListOutlined /><span>Returns & Cancellations</span></Space>, value: "list" },
                 { label: <Space size={4}><CarOutlined /><span>Return Runs (RR)</span></Space>, value: "runs" },
               ]}
             />
-            {selectedReturnIds.length > 0 && viewMode === "list" && (
+            {selectedReturnIds.length > 0 && viewMode !== "runs" && (
               <Button
                 size="small"
                 type="primary"
@@ -586,6 +589,31 @@ export default function AdminReturnsPage() {
         <ReturnRunBoard
           refreshTick={runsRefreshTick}
           onRunsChanged={() => loadData(pagination.current, pagination.pageSize)}
+        />
+      ) : viewMode === "map" ? (
+        <AreaAssignmentMap
+          title="Coverage map · returns"
+          loading={loading}
+          selectedIds={selectedReturnIds}
+          onSelectionChange={(ids) => setSelectedReturnIds(ids)}
+          onOpenStop={(id) => {
+            const row = rows.find((r) => r.id === id);
+            if (row) openShipment(row.id);
+          }}
+          stops={rows.map((row) => ({
+            id: row.id,
+            title: row.tracking_number || `#${row.id}`,
+            merchantName: row.merchant?.name || "",
+            merchantPhone: row.merchant?.phone || "",
+            subtitle: [row.receiver_name, row.status?.replace(/_/g, " ")].filter(Boolean).join(" · "),
+            area: row.merchant?.area || row.receiver_area || row.receiver_city || "Unknown area",
+            address: row.merchant?.address || row.delivery_address || row.receiver_address || "",
+            lat: row.merchant?.latitude || row.pickup_lat || row.delivery_lat,
+            lng: row.merchant?.longitude || row.pickup_lng || row.delivery_lng,
+            status: row.status,
+            statusLabel: String(row.status || "").replace(/_/g, " "),
+            color: row.status === "return_to_merchant" ? "#d97706" : "#0891b2",
+          }))}
         />
       ) : (
         <>

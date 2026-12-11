@@ -2362,7 +2362,7 @@ export default function AdminMerchantApplicationDetailPage() {
                 color: "#94a3b8",
               }}
             >
-              Locked after approval
+              Editable by admin
             </Text>
           </Row>
 
@@ -2392,9 +2392,6 @@ export default function AdminMerchantApplicationDetailPage() {
                   }
                   optionFilterProp="label"
                   placeholder="Select primary branch"
-                  disabled={
-                    isApproved
-                  }
                   onChange={() => {
                     form.setFieldsValue(
                       {
@@ -2426,9 +2423,6 @@ export default function AdminMerchantApplicationDetailPage() {
                   }
                   optionFilterProp="label"
                   placeholder="Select sub-branch"
-                  disabled={
-                    isApproved
-                  }
                 />
               </Form.Item>
             </Col>

@@ -1202,17 +1202,33 @@ export default function DeliveriesPage() {
             let statusLabel = statusMeta(row.status).label;
             let color = statusMeta(row.status).hex;
 
+            const maxAttempts = Number(shipment.max_delivery_attempts || 3);
+            const failedAttempts = Number(shipment.failed_attempts ?? 0);
+            const attemptNo = Number(row.attempt_no || 1);
+            const retriesLeft = typeof shipment.retries_left === "number" ? shipment.retries_left : Math.max(0, maxAttempts - failedAttempts);
+            const reasonText = String(row.failure_reason || row.remarks || "").toLowerCase();
+
             if (isPlanned) {
               statusLabel = runNum ? `On DR (${runNum})` : "On DR";
               color = "#722ed1";
             } else if (row.status === "assigned") {
               statusLabel = riderName ? `Assigned (${riderName})` : "Assigned";
               color = "#722ed1";
+            } else if (row.status === "pending" && (attemptNo > 1 || failedAttempts > 0)) {
+              if (failedAttempts >= maxAttempts - 1) {
+                statusLabel = `Last Attempt (${retriesLeft} left)`;
+                color = "#cf1322";
+              } else if (reasonText.includes("reschedule")) {
+                statusLabel = `Rescheduled (Attempt ${attemptNo})`;
+                color = "#d46b08";
+              } else if (reasonText.includes("insufficient time")) {
+                statusLabel = `Carry-over (Attempt ${attemptNo})`;
+                color = "#0958d9";
+              } else {
+                statusLabel = `Re-attempt (Attempt ${attemptNo})`;
+                color = "#d46b08";
+              }
             }
-
-            const maxAttempts = Number(shipment.max_delivery_attempts || 3);
-            const attempts = Number(row.attempt_no || shipment.failed_attempts || 1);
-            const retriesLeft = typeof shipment.retries_left === "number" ? shipment.retries_left : Math.max(0, maxAttempts - attempts);
 
             const parcelKg = parcelWeightKg(shipment);
             const parcelMeta = [

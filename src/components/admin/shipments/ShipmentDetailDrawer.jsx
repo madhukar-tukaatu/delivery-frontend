@@ -14,6 +14,7 @@ import {
   Image,
   Input,
   Modal,
+  Select,
   Row,
   Skeleton,
   Space,
@@ -71,7 +72,7 @@ import {
   receiveCurrentRouteStep,
   receiveOriginSubBranch,
 } from "@/services/workflowService";
-import { reconcileShipment } from "@/services/admin/workflowService";
+import { reconcileShipment, revertShipmentStatus } from "@/services/admin/workflowService";
 import { normalizeShipmentDetailResponse } from "@/services/merchantShipmentService";
 import { collectAmount } from "@/lib/collectAmount";
 import {
@@ -635,6 +636,9 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [revertModalOpen, setRevertModalOpen] = useState(false);
+  const [revertTargetStatus, setRevertTargetStatus] = useState("delivery_failed");
+  const [revertReason, setRevertReason] = useState("");
 
   const printLabel = () => {
     const id = shipment?.id ?? shipmentId;
@@ -1980,6 +1984,23 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
             </button>
           </Tooltip>
         ) : null}
+        {shipment && !["settled", "processing"].includes(String(shipment.settlement_status || "").toLowerCase()) ? (
+          <Tooltip title="Revert status (Admin)">
+            <button
+              type="button"
+              className={styles.iconBtn}
+              disabled={actionLoading}
+              onClick={() => {
+                setRevertTargetStatus("delivery_failed");
+                setRevertReason("");
+                setRevertModalOpen(true);
+              }}
+              aria-label="Revert shipment status"
+            >
+              <RollbackOutlined />
+            </button>
+          </Tooltip>
+        ) : null}
         {canInitiateReturn ? (
           <Tooltip title="Initiate return">
             <button
@@ -2930,6 +2951,46 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
           onClose?.();
         }}
       />
+
+      {/* Revert Shipment Status Modal */}
+      <Modal
+        title="Revert Shipment Status"
+        open={revertModalOpen}
+        onCancel={() => {
+          setRevertModalOpen(false);
+        }}
+        okText="Revert Status"
+        confirmLoading={actionLoading}
+        onOk={async () => {
+          if (!revertReason || revertReason.trim().length < 3) {
+            message.error("Please enter a reason (minimum 3 characters).");
+            return;
+          }
+          await runAction(
+            () => revertShipmentStatus(shipment.id, { target_status: revertTargetStatus, reason: revertReason.trim() }),
+            "Shipment status reverted.",
+          );
+          setRevertModalOpen(false);
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+          <Select
+            value={revertTargetStatus}
+            onChange={(val) => setRevertTargetStatus(val)}
+            options={[
+              { label: "Failed (for Retry / Return)", value: "delivery_failed" },
+              { label: "Ready to Assign", value: "sorted_for_delivery" },
+              { label: "Awaiting Pickup", value: "awaiting_pickup" },
+            ]}
+          />
+          <Input.TextArea
+            rows={2}
+            value={revertReason}
+            placeholder="Reason for reverting status (required)"
+            onChange={(e) => setRevertReason(e.target.value)}
+          />
+        </div>
+      </Modal>
 
       {/* Cancel Shipment Modal */}
       <Modal

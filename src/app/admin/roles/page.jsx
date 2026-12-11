@@ -343,7 +343,7 @@ export default function RolesPage() {
           subtitle="Design who can see and do what across admin, staff, and merchant portals. Sync route permissions, then assign them to roles with a clear matrix."
           icon={<SafetyCertificateOutlined />}
           breadcrumb={["Admin", "Roles & Permissions"]}
-          tags={<Tag color="geekblue">Access control</Tag>}
+          tags={<Tag color="geekblue">Access Control</Tag>}
           actions={
             <>
               <Button
