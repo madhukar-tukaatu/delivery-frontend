@@ -175,6 +175,8 @@ export default function StaffUnifiedRunsPage() {
             <AreaAssignmentMap
               title="Unified Rider Route Map"
               loading={loading}
+              selectedIds={[]}
+              onSelectionChange={() => {}}
               stops={filteredStops.map((s) => ({
                 id: s.id,
                 title: `[${s.runType}] ${s.title}`,
