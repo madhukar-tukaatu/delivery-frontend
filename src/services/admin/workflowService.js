@@ -113,3 +113,9 @@ export async function reconcileShipment(shipmentId) {
 
   return response.data?.data ?? response.data;
 }
+
+export async function revertShipmentStatus(shipmentId, payload) {
+  const response = await api.post(`/admin/shipments/${shipmentId}/revert-status`, payload);
+
+  return response.data?.data ?? response.data;
+}

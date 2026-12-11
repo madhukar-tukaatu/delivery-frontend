@@ -71,7 +71,7 @@ import {
   receiveCurrentRouteStep,
   receiveOriginSubBranch,
 } from "@/services/workflowService";
-import { reconcileShipment } from "@/services/admin/workflowService";
+import { reconcileShipment, revertShipmentStatus } from "@/services/admin/workflowService";
 import { normalizeShipmentDetailResponse } from "@/services/merchantShipmentService";
 import { collectAmount } from "@/lib/collectAmount";
 import {
@@ -1977,6 +1977,58 @@ export default function ShipmentDetailDrawer({ open, shipmentId, onClose }) {
               aria-label="Reconcile shipment"
             >
               <SyncOutlined spin={actionLoading} />
+            </button>
+          </Tooltip>
+        ) : null}
+        {shipment && !["settled", "processing"].includes(String(shipment.settlement_status || "").toLowerCase()) ? (
+          <Tooltip title="Revert status (Admin)">
+            <button
+              type="button"
+              className={styles.iconBtn}
+              disabled={actionLoading}
+              onClick={() => {
+                let targetStatus = "delivery_failed";
+                let reason = "";
+                Modal.confirm({
+                  title: "Revert Shipment Status",
+                  content: (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+                      <Select
+                        defaultValue="delivery_failed"
+                        onChange={(val) => {
+                          targetStatus = val;
+                        }}
+                        options={[
+                          { label: "Failed (for Retry / Return)", value: "delivery_failed" },
+                          { label: "Ready to Assign", value: "sorted_for_delivery" },
+                          { label: "Awaiting Pickup", value: "awaiting_pickup" },
+                        ]}
+                      />
+                      <Input.TextArea
+                        rows={2}
+                        placeholder="Reason for reverting status (required)"
+                        onChange={(e) => {
+                          reason = e.target.value;
+                        }}
+                      />
+                    </div>
+                  ),
+                  okText: "Revert Status",
+                  onOk: () => {
+                    if (!reason || reason.trim().length < 3) {
+                      message.error("Please enter a reason (minimum 3 characters).");
+                      return Promise.reject();
+                    }
+                    return runAction(
+                      () => revertShipmentStatus(shipment.id, { target_status: targetStatus, reason: reason.trim() }),
+                      "Shipment status reverted.",
+                    );
+                  },
+                });
+              }}
+              aria-label="Revert shipment status"
+            >
+              <RollbackOutlined />
             </button>
           </Tooltip>
         ) : null}
